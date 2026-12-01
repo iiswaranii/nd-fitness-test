@@ -22,7 +22,8 @@ import type { Challenge, HabitLog } from '../lib/types';
 import { toneOf } from './palette';
 import { lookOf } from '../lib/look';
 import { EDIT_DAYS, quickable, stateOf, tapValue, targetOf } from './quick';
-import { Donut, Num } from './viz';
+import { Num } from './viz';
+import { JourneyPath } from './Journey';
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -30,7 +31,7 @@ export default function Home() {
   const nav = useNavigate();
   const toast = useToast();
   const { user, profile } = useSession();
-  const { challenges, activities, logs, loading, error, reload, isAdmin, saveLog } = useStore();
+  const { challenges, logs, loading, error, reload, isAdmin, saveLogs } = useStore();
   const name = profile?.full_name || user?.name || 'there';
   const [day, setDay] = useState(today());
   const [addFor, setAddFor] = useState<Challenge | null>(null);
@@ -73,11 +74,10 @@ export default function Home() {
     const v = cur === (yes ? 'yes' : 'no') ? null : tapValue(c, yes);
     try {
       if (navigator.vibrate) navigator.vibrate(12);
-      await saveLog(c.id, day, v, v === null ? [] : [v]);
+      await saveLogs([{ challenge_id: c.id, date: day, value: v, entries: v === null ? [] : [v], ...(v === null ? {} : { met: yes }) }]);
     } catch (e) { toast(friendlyError(e)); }
   }
 
-  const kmToday = exercise.length ? activities.filter((a) => a.date === today()).reduce((s, a) => s + a.km, 0) : 0;
   const first = name.split(' ')[0];
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -98,6 +98,12 @@ export default function Home() {
           </div>
 
           {error ? <p className="notice">{error}</p> : null}
+
+          {active.length ? (
+            <div className={`v-jcards v-rise${active.length === 1 ? ' one' : ''}`} style={{ animationDelay: '.05s' }}>
+              {[...exercise, ...habits].map((c) => <JourneyCard key={c.id} c={c} />)}
+            </div>
+          ) : null}
 
           {habits.length ? (
             <div className="v-week v-rise" style={{ animationDelay: '.05s' }} role="tablist" aria-label="Pick a day">
@@ -122,32 +128,6 @@ export default function Home() {
             </div>
           ) : null}
 
-          {active.length ? (
-            <div className="v-bento v-rise" style={{ animationDelay: '.1s' }}>
-              {dayHabits.length ? (
-                <div className="v-tile tone t-mint" style={{ alignItems: 'center', justifyContent: 'center' }}>
-                  <Donut pct={(doneToday / dayHabits.length) * 100} size={104} stroke={12} color="var(--tc)" track="var(--tw)">
-                    <b><Num value={doneToday} /><small style={{ fontSize: 14, opacity: .6 }}>/{dayHabits.length}</small></b>
-                    <span>{day === today() ? 'done today' : 'done'}</span>
-                  </Donut>
-                </div>
-              ) : (
-                <div className={`v-tile tone t-${exercise[0] ? toneOf(exercise[0]) : 'lime'}`}>
-                  <span className="ic"><Icon name={exercise[0]?.sport ?? 'walk'} /></span>
-                  <span className="k">Today</span>
-                  <span className="big"><Num value={kmToday} decimals={kmToday ? 1 : 0} /><small>km</small></span>
-                  <span className="s">{kmToday ? 'Great going!' : 'Nothing added yet'}</span>
-                </div>
-              )}
-              <div className="v-tile tone t-sun">
-                <span className="ic"><Icon name="sparkle" /></span>
-                <span className="k">{habits.length ? 'Streak' : 'Challenges'}</span>
-                <span className="big">{habits.length ? <><Num value={streak} /><small>{streak === 1 ? 'day' : 'days'}</small></> : <Num value={active.length} />}</span>
-                <span className="s">{habits.length ? (streak ? 'All habits done, in a row' : 'Finish today to start one') : 'running now'}</span>
-              </div>
-            </div>
-          ) : null}
-
           {noDob ? (
             <button className="card row" style={{ gap: 12, textAlign: 'left', width: '100%' }} onClick={() => nav('/profile')}>
               <span className="sp" style={{ ['--c' as string]: 'var(--run)' }}><Icon name="cal" /></span>
@@ -160,8 +140,9 @@ export default function Home() {
             <section className="v-rise" style={{ animationDelay: '.15s' }}>
               <div className="v-sec-h">
                 <h2>{day === today() ? 'Today’s check-in' : parse(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}</h2>
-                <span>{editable ? 'Tap ✓ or ✗' : 'Too old to change'}</span>
+                <span>{editable ? `${doneToday} of ${dayHabits.length} done` : 'Too old to change'}</span>
               </div>
+              {streak ? <div className="v-chips" style={{ marginBottom: 10 }}><span className="v-chip"><Icon name="sparkle" />{streak}-day streak · keep it going!</span></div> : null}
               <div className="v-checks">
                 {dayHabits.map((c) => <CheckCard key={c.id} c={c} log={logOf(c, day)} disabled={!editable}
                   onYes={() => answer(c, true)} onNo={() => answer(c, false)} onOpen={() => nav(`/c/${c.id}`)} onExact={() => setLogFor(c)} />)}
@@ -171,7 +152,7 @@ export default function Home() {
 
           {exercise.length ? (
             <section className="v-rise" style={{ animationDelay: '.2s' }}>
-              <div className="v-sec-h"><h2>Exercise</h2><span>Walk · run · ride</span></div>
+              <div className="v-sec-h"><h2>Add today’s activity</h2><span>Walk · run · ride</span></div>
               <div className="stack tight">
                 {exercise.map((c) => <ExerciseCard key={c.id} c={c} onStrava={() => setAddFor(c)} onManual={() => setManual(true)} />)}
               </div>
@@ -193,7 +174,7 @@ export default function Home() {
 
           {openN && active.length ? (
             <button className="v-tile tone t-lavender wide" style={{ minHeight: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }} onClick={() => nav('/challenges?tab=open')}>
-              <span className="bub" style={{ width: 42, height: 42, borderRadius: 14, background: 'var(--tw)', display: 'grid', placeItems: 'center', color: 'var(--tc)' }}><Icon name="trophy" /></span>
+              <span className="v-bub"><Icon name="trophy" /></span>
               <span className="grow" style={{ minWidth: 0 }}>
                 <span style={{ display: 'block', fontWeight: 800 }}>{openN} {openN === 1 ? 'challenge is' : 'challenges are'} open to join</span>
                 <span style={{ fontSize: 12.5, fontWeight: 600, opacity: .75 }}>Walking, cycling and healthy habits</span>
@@ -224,27 +205,59 @@ function valueText(c: Challenge, log: HabitLog | undefined): string {
 function CheckCard({ c, log, disabled, onYes, onNo, onOpen, onExact }: {
   c: Challenge; log?: HabitLog; disabled: boolean; onYes: () => void; onNo: () => void; onOpen: () => void; onExact: () => void;
 }) {
+  const { allActivities, logs } = useStore();
   const h = habitByKey(c.habit_key)!;
   const st = stateOf(c, log);
   const look = lookOf(c);
+  const p = progress(c, allActivities, logs);
   return (
     <div className={`v-check t-${toneOf(c)}${st === 'yes' ? ' done' : ''}`}>
-      <button className="main" onClick={onOpen} aria-label={`Open ${c.title}`}>
-        <span className="bub"><Icon name={look.icon} /></span>
-        <span style={{ minWidth: 0 }}>
-          <span className="t">{h.name}</span>
-          <span className="g">{valueText(c, log)}</span>
-        </span>
+      <div className="row1">
+        <button className="main" onClick={onOpen} aria-label={`Open ${c.title}`}>
+          <span className="bub"><Icon name={look.icon} /></span>
+          <span style={{ minWidth: 0 }}>
+            <span className="t">{h.name}</span>
+            <span className="g">{valueText(c, log)}</span>
+          </span>
+        </button>
+        {quickable(c) ? (
+          <div className={`v-yn${st ? ' dim' : ''}`}>
+            <button className="no" aria-pressed={st === 'no'} disabled={disabled} onClick={onNo} aria-label={`${h.name}: not done`}><Icon name="x" /></button>
+            <button className="yes" aria-pressed={st === 'yes'} disabled={disabled} onClick={onYes} aria-label={`${h.name}: done`}><Icon name="check" /></button>
+          </div>
+        ) : (
+          <div className="v-yn"><button className="yes" aria-pressed={st === 'yes'} disabled={disabled} onClick={onExact} aria-label={`Log ${h.name}`}><Icon name={st === 'yes' ? 'check' : 'plus'} /></button></div>
+        )}
+      </div>
+      <button className="row2" onClick={onOpen} aria-label={`${c.title}: ${p.value} of ${c.target} good days. Open to see progress and edit days`}>
+        <span>{p.value}/{c.target}</span>
+        <span className="v-meter"><i style={{ width: `${p.pct}%` }} /></span>
+        <span className="open">Progress & edit<Icon name="chev" /></span>
       </button>
-      {quickable(c) ? (
-        <div className={`v-yn${st ? ' dim' : ''}`}>
-          <button className="no" aria-pressed={st === 'no'} disabled={disabled} onClick={onNo} aria-label={`${h.name}: not done`}><Icon name="x" /></button>
-          <button className="yes" aria-pressed={st === 'yes'} disabled={disabled} onClick={onYes} aria-label={`${h.name}: done`}><Icon name="check" /></button>
-        </div>
-      ) : (
-        <div className="v-yn"><button className="yes" aria-pressed={st === 'yes'} disabled={disabled} onClick={onExact} aria-label={`Log ${h.name}`}><Icon name={st === 'yes' ? 'check' : 'plus'} /></button></div>
-      )}
     </div>
+  );
+}
+
+function JourneyCard({ c }: { c: Challenge }) {
+  const nav = useNavigate();
+  const { allActivities, logs } = useStore();
+  const p = progress(c, allActivities, logs);
+  const look = lookOf(c);
+  const others = Math.max(0, c.member_count - 1);
+  return (
+    <button className={`v-jcard t-${toneOf(c)}`} onClick={() => nav(`/c/${c.id}`)} aria-label={`${c.title}: ${Math.round(p.pct)}% done. Open`}>
+      <span className="top">
+        <span className="v-bub"><Icon name={look.icon} /></span>
+        <span className="grow"><span className="t">{c.title}</span><span className="s">Day {dayOf(c)} of {totalDays(c)}</span></span>
+        <Icon name="chev" />
+      </span>
+      <JourneyPath pct={p.pct} compact height={110} />
+      <span className="nums">
+        <span className="big"><Num value={p.value} decimals={c.category === 'activity' && p.value % 1 ? 1 : 0} /><small>/ {fmtNum(c.target)} {unitOf(c)}</small></span>
+        <span className="left">{p.done ? 'Finished! 🎉' : `${fmtValue(c, p.remaining)} ${unitOf(c)} to the finish`}</span>
+      </span>
+      {others ? <span className="v-crowd"><Icon name="users" />{others.toLocaleString('en-IN')} others on this journey with you</span> : null}
+    </button>
   );
 }
 
@@ -265,6 +278,7 @@ function ExerciseCard({ c, onStrava, onManual }: { c: Challenge; onStrava: () =>
           <span style={{ fontSize: 12.5, fontWeight: 600, opacity: .75 }}>Day {dayOf(c)} of {totalDays(c)} · {km ? `${km.toFixed(1)} km today` : `No ${verb} today yet`}</span>
         </span>
         <span className="km"><Num value={p.value} decimals={p.value % 1 ? 1 : 0} /><small>/ {fmtNum(c.target)} {unitOf(c)}</small></span>
+        <Icon name="chev" />
       </button>
       <div className="v-meter" role="progressbar" aria-valuenow={Math.round(p.pct)} aria-valuemin={0} aria-valuemax={100} aria-label={`${fmtValue(c, p.value)} of ${c.target} ${unitOf(c)}`}><i style={{ width: `${w}%` }} /></div>
       <div className="acts">

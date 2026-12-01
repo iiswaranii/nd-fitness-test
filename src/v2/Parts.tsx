@@ -14,6 +14,7 @@ import { quoteFor } from './quotes';
 import { EDIT_DAYS, quickable, tapValue, targetOf } from './quick';
 import { factsFor, homeOf } from './facts';
 import { Area, Bars, Columns, Donut, Num, PieRing } from './viz';
+import { DayChain, JourneyPath } from './Journey';
 
 const WD1 = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const short = (d: string) => parse(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -37,20 +38,20 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
   );
 }
 
-/** Big progress card for one member. */
+/** Big progress card for one member: the road from start to finish. */
 export function MyHero({ c, p }: { c: Challenge; p: Progress }) {
   const st = status(c);
+  const others = Math.max(0, c.member_count - 1);
   return (
-    <div className="v-hero v-rise">
-      <Donut pct={p.pct} size={112} stroke={13} color="var(--tc)" track="var(--tw)">
-        <b><Num value={Math.floor(p.pct)} />%</b><span>complete</span>
-      </Donut>
-      <div className="grow">
+    <div className="v-jhero v-rise">
+      <JourneyPath pct={p.pct} height={150} label={`${Math.round(p.pct)}% of the way to the finish`} />
+      <div className="nums">
         <div className="big"><Num value={p.value} decimals={c.category === 'activity' && c.metric === 'distance' && p.value % 1 ? 1 : 0} /><small>/ {fmtNum(c.target)} {unitOf(c)}</small></div>
-        <div className="s">{p.done ? 'Goal complete. Brilliant!' : `${fmtValue(c, p.remaining)} ${unitOf(c)} to go`}</div>
-        {st === 'active' ? (
-          <span className="pill"><span className="v-pulse" />Day {dayOf(c)} of {totalDays(c)} · {p.done ? 'done' : p.onTrack ? 'on track' : 'catch up'}</span>
-        ) : null}
+        <div className="pct"><Num value={Math.floor(p.pct)} />%<span>{p.done ? 'Finished!' : `${fmtValue(c, p.remaining)} ${unitOf(c)} to go`}</span></div>
+      </div>
+      <div className="foot">
+        {st === 'active' ? <span className="v-crowd"><span className="v-pulse" />Day {dayOf(c)} of {totalDays(c)}{p.done ? '' : p.onTrack ? ' · on track' : ' · time to catch up'}</span> : <span />}
+        {others ? <span className="v-crowd"><Icon name="users" />{others.toLocaleString('en-IN')} with you</span> : null}
       </div>
     </div>
   );
@@ -89,7 +90,7 @@ export function DayEditor({ c }: { c: Challenge }) {
   async function save() {
     setBusy(true);
     try {
-      await saveLogs(changed.map((d) => ({ challenge_id: c.id, date: d, value: draft[d], entries: draft[d] === null ? [] : [draft[d] as number] })));
+      await saveLogs(changed.map((d) => ({ challenge_id: c.id, date: d, value: draft[d], entries: draft[d] === null ? [] : [draft[d] as number], ...(draft[d] === null ? {} : { met: dayMet(h, t, draft[d]) }) })));
       setDraft({});
       toast(changed.length === 1 ? 'Saved' : `${changed.length} days saved`);
     } catch (e) { toast(friendlyError(e)); }
@@ -159,7 +160,6 @@ export function MyStats({ c, p }: { c: Challenge; p: Progress }) {
     const v = (d: string) => mine.find((l) => l.date === d)?.value ?? null;
     const rate = past.length ? Math.round((p.metDays.length / past.length) * 100) : 0;
     const showCols = h.kind === 'amount' && h.key !== 'weigh-in';
-    const firstWd = parse(c.start_date).getDay();
     return (
       <section className="stack tight v-rise">
         <div className="v-sec-h"><h2>Your stats</h2><span>{past.length} of {all.length} days so far</span></div>
@@ -175,23 +175,7 @@ export function MyStats({ c, p }: { c: Challenge; p: Progress }) {
             <Columns rows={last.map((d) => ({ label: WD1[parse(d).getDay()], value: v(d) ?? 0, title: `${short(d)}: ${v(d) === null ? 'not logged' : fmtAmount(v(d)!, h.unit)}`, dim: v(d) === null || !dayMet(h, t, v(d)) }))} goal={t} highlight={last.length - 1} color="var(--tc)" />
           </div>
         ) : null}
-        <div className="v-panel">
-          <h3>Challenge calendar</h3>
-          <p className="sub">Green = goal met · red = missed · grey = not logged</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6 }}>
-            {WD1.map((w, i) => <span key={i} style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>{w}</span>)}
-            {Array.from({ length: firstWd }, (_, i) => <span key={`x${i}`} />)}
-            {all.map((d, i) => {
-              const x = v(d), ok = dayMet(h, t, x), fut = d > end;
-              return <span key={d} title={short(d)} style={{
-                aspectRatio: '1', borderRadius: 10, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 800,
-                background: fut ? 'transparent' : ok ? 'var(--ok)' : x !== null ? 'var(--no)' : 'var(--track)',
-                color: !fut && (ok || x !== null) ? '#fff' : 'var(--muted)', border: fut ? '1.5px dashed var(--line-strong)' : 0,
-                animation: `v-rise .4s var(--ease) ${i * 18}ms both`,
-              }}>{parse(d).getDate()}</span>;
-            })}
-          </div>
-        </div>
+        <DayChain c={c} />
       </section>
     );
   }
@@ -274,7 +258,14 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
   if (err) return null;
   if (!ps || !stats) return <div className="v-panel" aria-busy="true"><p className="sub" style={{ margin: 0 }}>Loading everyone’s progress…</p></div>;
   const n = ov?.members ?? ps.length;
-  const partToday = n ? Math.round((stats.todayN / n) * 100) : 0;
+  // The database counts everyone when it can; otherwise the leaderboard sample is scaled up to all members.
+  const k = ps.length ? n / ps.length : 1;
+  const daily = ov?.daily ?? stats.daily.map((v) => Math.round(v * k));
+  const stages = ov?.stages ?? stats.buckets.map((v) => Math.round(v * k));
+  const total = ov?.total ?? stats.total * k;
+  const todayN = ov?.daily ? (stats.days[stats.days.length - 1] === today() ? ov.daily[ov.daily.length - 1] ?? 0 : 0) : Math.round(stats.todayN * k);
+  const finished = ov?.stages ? ov.stages[4] : Math.round(stats.finished * k);
+  const partToday = n ? Math.round((todayN / n) * 100) : 0;
   const g = ov?.gender;
   const ages = ov?.ages ? Object.entries(ov.ages).filter(([, v]) => v > 0) : [];
 
@@ -285,7 +276,7 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
           <span className="ic"><Icon name="users" /></span>
           <span className="k">Members</span>
           <span className="big"><Num value={n} /></span>
-          <span className="s">{stats.finished ? `${stats.finished} finished the goal` : 'taking part'}</span>
+          <span className="s">{finished ? `${finished.toLocaleString('en-IN')} finished the goal` : 'taking part'}</span>
         </div>
         <div className="v-tile" style={{ alignItems: 'center', justifyContent: 'center' }}>
           <Donut pct={partToday} size={100} stroke={12}>
@@ -295,7 +286,7 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
         <div className="v-tile wide tone" style={{ minHeight: 0 }}>
           <span className="ic"><Icon name={c.category === 'activity' ? (c.sport ?? 'walk') : 'check'} /></span>
           <span className="k">Together so far</span>
-          <span className="big" style={{ marginTop: 6 }}><Num value={stats.total} decimals={c.category === 'activity' ? 1 : 0} /><small>{c.category === 'activity' ? 'km' : 'good days'}</small></span>
+          <span className="big" style={{ marginTop: 6 }}><Num value={total} decimals={0} /><small>{c.category === 'activity' ? 'km' : 'good days'}</small></span>
           <span className="s">Day {dayOf(c)} of {totalDays(c)}</span>
         </div>
       </div>
@@ -304,16 +295,16 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
         <div className="v-panel">
           <h3>Daily participation</h3>
           <p className="sub">Members who {c.category === 'activity' ? 'logged an activity' : 'met the goal'} each day</p>
-          <Area values={stats.daily} labels={[short(stats.days[0]), short(stats.days[stats.days.length - 1])]} color="var(--tc)" />
+          <Area values={daily} labels={[short(stats.days[0]), short(stats.days[stats.days.length - 1])]} color="var(--tc)" />
         </div>
       ) : null}
 
       <div className="v-panel">
         <h3>How far everyone is</h3>
         <p className="sub">Number of members at each stage of the goal</p>
-        <Columns height={130} color="var(--tc)" rows={['0–25%', '25–50%', '50–75%', '75–99%', 'Done'].map((l, i) => ({ label: l, value: stats.buckets[i], title: `${l}: ${stats.buckets[i]}` }))} />
+        <Columns height={130} color="var(--tc)" rows={['0–25%', '25–50%', '50–75%', '75–99%', 'Done'].map((l, i) => ({ label: l, value: stages[i], title: `${l}: ${stages[i]}` }))} />
         <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: 4, fontFamily: 'var(--font-d)', fontWeight: 700 }}>
-          {stats.buckets.map((b, i) => <span key={i} style={{ flex: 1, textAlign: 'center' }}>{b}</span>)}
+          {stages.map((b, i) => <span key={i} style={{ flex: 1, textAlign: 'center' }}>{b.toLocaleString('en-IN')}</span>)}
         </div>
       </div>
 

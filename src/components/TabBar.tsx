@@ -9,7 +9,6 @@ export function TabBar() {
   const tabs = [
     { to: '/', label: 'Today', icon: 'home', end: true },
     { to: '/challenges', label: 'Challenges', icon: 'trophy', badge: openCount },
-    { to: '/activity', label: 'Activity', icon: 'pulse' },
     ...(isAdmin ? [{ to: '/admin', label: 'Admin', icon: 'grid', end: false }] : []),
     { to: '/profile', label: 'Profile', icon: 'user' },
   ];

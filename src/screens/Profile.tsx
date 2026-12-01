@@ -6,7 +6,6 @@ import { Page } from '../components/Page';
 import { DEMO_AUTH } from '../lib/config';
 import { demoEraseAccounts } from '../lib/auth';
 import { resetDemoData } from '../lib/data';
-import { Avatar } from '../components/Avatar';
 import { Button, ErrorText, TextField } from '../components/Form';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
@@ -16,8 +15,7 @@ import { friendlyError } from '../lib/errors';
 import { useSession } from '../lib/session';
 import { validateName } from '../lib/validation';
 import { data } from '../lib/data';
-import { Badges } from '../components/Badges';
-import { TrophyRack } from '../components/TrophyRack';
+import { MeDashboard } from '../v2/MeDashboard';
 import { StravaProfileLink } from '../components/StravaProfileLink';
 import { NotificationSettings } from '../components/NotificationSettings';
 import { BodyFields, DobField, GenderField, LocationFields, MobileField, mobileFrom, mobileValue, validateBody, validateDob, validateLoc, validateMobile, type Body, type Loc, type Mobile } from '../components/DetailsFields';
@@ -70,16 +68,12 @@ export default function Profile() {
   return (
     <Page>
       <div className="stack loose">
-        <div className="row" style={{ gap: 14 }}>
-          <Avatar name={name || '?'} size={64} />
-          <div style={{ minWidth: 0 }}>
-            <h1 className="h1" style={{ fontSize: 24, overflowWrap: 'anywhere' }}>{profile?.full_name || 'Your profile'}</h1>
-            <p className="small muted" style={{ overflowWrap: 'anywhere' }}>
-              {contact}{user.provider === 'google' ? ' · Google account' : ''}{where ? <><br />{where}</> : null}
-            </p>
-          </div>
-        </div>
+        <MeDashboard />
 
+        <details className="v-settings">
+          <summary><span className="v-bub" style={{ width: 36, height: 36, borderRadius: 12, ['--tc' as string]: 'var(--ink-2)' }}><Icon name="user" /></span>Settings and your details<span className="chev"><Icon name="chev" /></span></summary>
+          <div className="stack loose">
+          <p className="small muted" style={{ margin: 0, overflowWrap: 'anywhere' }}>{contact}{user.provider === 'google' ? ' · Google account' : ''}</p>
         <section className="card stack tight">
           <div className="sec-h"><h2 className="h2">Your details</h2><button className="link-btn" onClick={openEdit}>Edit</button></div>
           <div className="kv">
@@ -93,15 +87,6 @@ export default function Profile() {
             <Icon name="chev" />
           </button>
         </section>
-
-        <button className="guide-card stats-card" onClick={() => nav('/stats')}>
-          <span className="gi"><Icon name="pulse" /></span>
-          <span className="grow"><span className="strong" style={{ display: 'block' }}>Your stats</span><span className="small muted">Weekly and monthly rings, distance and streaks</span></span>
-          <Icon name="chev" />
-        </button>
-
-        <TrophyRack />
-        <Badges />
 
         <button className="guide-card" onClick={() => nav('/guide')}>
           <span className="gi"><Icon name="info" /></span>
@@ -181,6 +166,9 @@ export default function Profile() {
             </button>
           </div>
         </div>
+          </div>
+        </details>
+
         <div className="app-foot">
           <BrandMark size={44} />
           <p className="strong">Namdhari Fitness Connect</p>

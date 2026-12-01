@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { withSamples } from '../v2/samples';
 import { DEMO_AUTH } from './config';
 import { auth, demoAllProfiles, demoLinkStrava, demoLinkStravaProfile } from './auth';
 import { today } from './dates';
@@ -60,9 +61,9 @@ export interface DataApi {
  * followers-only activities).
  */
 /** The Strava web address inside shared text ("Check out Swaran Singh on Strava https://strava.app.link/…"). */
-export type Overview = { members: number; places: { name: string; n: number }[]; gender?: { male: number; female: number; other: number }; ages?: Record<string, number> };
+export type Overview = { members: number; places: { name: string; n: number }[]; daily?: number[]; total?: number; stages?: number[]; gender?: { male: number; female: number; other: number }; ages?: Record<string, number> };
 
-export type LogEdit = { challenge_id: string; date: string; value: number | null; entries: number[] };
+export type LogEdit = { challenge_id: string; date: string; value: number | null; entries: number[]; met?: boolean };
 
 export type ManualActivity = { sport: Sport; date: string; time: string | null; km: number | null; steps: number | null; moving_s: number | null; source: 'manual' | 'screenshot' };
 
@@ -147,6 +148,22 @@ async function tolerant<T>(row: Record<string, unknown>, run: (r: Record<string,
   return run(r2);
 }
 
+/** Members see (and the database keeps) one year of data. */
+const yearAgo = () => { const d = new Date(); d.setDate(d.getDate() - 365); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const addD = (s: string, n: number) => { const [y, m, d] = s.split('-').map(Number); const x = new Date(y, m - 1, d + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+
+/** Finished challenges are packed into one row per member; unpack the member's own into days and activities. */
+async function myArchive(): Promise<{ logs: HabitLog[]; acts: Activity[] }> {
+  const { data, error } = await sb().rpc('my_archive');
+  if (error || !data) return { logs: [], acts: [] };
+  const logs: HabitLog[] = [], acts: Activity[] = [];
+  for (const r of data as { challenge_id: string; category: string; sport: Sport | null; start_date: string; data: { v?: (number | null)[]; a?: [string, number, number, number | null, number | null][] } }[]) {
+    (r.data.v ?? []).forEach((v, i) => { if (v !== null) logs.push({ challenge_id: r.challenge_id, date: addD(r.start_date, i), value: Number(v), entries: [] }); });
+    (r.data.a ?? []).forEach(([id, i, km, mv, steps]) => acts.push({ id, sport: (r.sport ?? 'walk') as Sport, name: 'Activity', date: addD(r.start_date, i), time: '00:00', km: Number(km), moving_s: mv ?? 0, elapsed_s: mv ?? 0, elev_m: null, source: 'link', steps }));
+  }
+  return { logs, acts };
+}
+
 const supabaseData: DataApi = {
   async listChallenges() {
     const me = await uid();
@@ -219,14 +236,17 @@ const supabaseData: DataApi = {
     if (error) throw error;
   },
   async myActivities() {
-    const { data, error } = await sb().from('activities').select('*').eq('user_id', await uid()).order('start_utc', { ascending: false }).limit(500);
+    const { data, error } = await sb().from('activities').select('*').eq('user_id', await uid()).gte('local_date', yearAgo()).order('start_utc', { ascending: false }).limit(1000);
     if (error) throw error;
-    return (data as ActRow[]).map(toAct);
+    const acts = (data as ActRow[]).map(toAct);
+    const have = new Set(acts.map((a) => a.id));
+    return [...acts, ...(await myArchive()).acts.filter((a) => !have.has(a.id))];
   },
   async myLogs() {
-    const { data, error } = await sb().from('habit_logs').select('challenge_id, day, value, entries').eq('user_id', await uid());
+    const { data, error } = await sb().from('habit_logs').select('challenge_id, day, value, entries').eq('user_id', await uid()).gte('day', yearAgo());
     if (error) throw error;
-    return (data ?? []).map((r) => ({ challenge_id: r.challenge_id, date: r.day, value: Number(r.value), entries: (r.entries ?? []).map(Number) }));
+    const logs = (data ?? []).map((r) => ({ challenge_id: r.challenge_id, date: r.day, value: Number(r.value), entries: (r.entries ?? []).map(Number) }));
+    return [...logs, ...(await myArchive()).logs];
   },
   async saveLog(challengeId, date, value, entries) {
     const me = await uid();
@@ -240,9 +260,14 @@ const supabaseData: DataApi = {
   },
   async saveLogs(items) {
     const me = await uid();
-    const ups = items.filter((x) => x.value !== null).map((x) => ({ user_id: me, challenge_id: x.challenge_id, day: x.date, value: x.value, entries: x.entries }));
+    const ups = items.filter((x) => x.value !== null).map((x) => ({ user_id: me, challenge_id: x.challenge_id, day: x.date, value: x.value, entries: x.entries, ...(x.met === undefined ? {} : { met: x.met }) }));
     const dels = items.filter((x) => x.value === null);
-    if (ups.length) { const { error } = await sb().from('habit_logs').upsert(ups); if (error) throw error; }
+    if (ups.length) {
+      let { error } = await sb().from('habit_logs').upsert(ups);
+      // Before the 2026-12-02 database update there is no "met" column: save without it.
+      if (error && /\bmet\b/.test(error.message ?? '')) ({ error } = await sb().from('habit_logs').upsert(ups.map(({ met: _m, ...r }) => r)));
+      if (error) throw error;
+    }
     for (const cid of [...new Set(dels.map((d) => d.challenge_id))]) {
       const { error } = await sb().from('habit_logs').delete().eq('user_id', me).eq('challenge_id', cid).in('day', dels.filter((d) => d.challenge_id === cid).map((d) => d.date));
       if (error) throw error;
@@ -562,4 +587,4 @@ export function resetDemoData() {
   try { localStorage.removeItem(DK); } catch { /* ignore */ }
 }
 
-export const data: DataApi = DEMO_AUTH ? demoData : supabaseData;
+export const data: DataApi = withSamples(DEMO_AUTH ? demoData : supabaseData);

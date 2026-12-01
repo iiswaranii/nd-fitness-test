@@ -13,6 +13,7 @@ import { JoinSheet } from '../components/JoinSheet';
 import { AddLinkSheet } from '../components/AddLinkSheet';
 import { ManualActivitySheet } from '../components/ManualActivitySheet';
 import { toneOf } from '../v2/palette';
+import { Milestones, PaceChart } from '../v2/Journey';
 import { DayEditor, FunFacts, MyHero, MyStats, Overview, QuoteBanner, Segmented } from '../v2/Parts';
 import { enablePush, pushState } from '../lib/push';
 import { Sheet } from '../components/Sheet';
@@ -103,6 +104,8 @@ export default function ChallengeDetail() {
 
         {c.joined && c.category === 'habit' && h && st === 'active' ? <DayEditor c={c} /> : null}
 
+        {st !== 'finished' && p ? <PaceChart c={c} p={p} /> : null}
+        {st !== 'finished' && p ? <Milestones c={c} p={p} /> : null}
         {st !== 'finished' && p ? <FunFacts c={c} p={p} /> : null}
         {st !== 'finished' && p && (c.category === 'activity' || h) ? <MyStats c={c} p={p} /> : null}
 
