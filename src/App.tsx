@@ -17,7 +17,7 @@ import Welcome from './screens/Welcome';
 import Start, { RESET_FLAG } from './screens/Start';
 import Login from './screens/Login';
 import SetPassword from './screens/SetPassword';
-import Today from './screens/Today';
+import Today from './v2/Home';
 import Challenges from './screens/Challenges';
 import ChallengeDetail from './screens/ChallengeDetail';
 import Activity from './screens/Activity';

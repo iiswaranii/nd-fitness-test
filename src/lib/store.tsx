@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { data } from './data';
+import { data, type LogEdit } from './data';
 import { refreshPushSubscription } from './push';
 import { useSession } from './session';
 import { friendlyError } from './errors';
@@ -20,6 +20,8 @@ type Store = {
   logs: HabitLog[];
   reload: () => Promise<void>;
   saveLog: (challengeId: string, date: string, value: number | null, entries: number[]) => Promise<void>;
+  /** Save many day edits together (one tap on “Save”). */
+  saveLogs: (items: LogEdit[]) => Promise<void>;
   isAdmin: boolean;
   /** Challenges published recently that this member hasn't opened yet. */
   newIds: Set<string>;
@@ -94,12 +96,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     catch (e) { setLogs(prev); throw e; }
   }, [logs]);
 
+  const saveLogs = useCallback(async (items: LogEdit[]) => {
+    if (!items.length) return;
+    const prev = logs;
+    setLogs((ls) => {
+      const key = (cid: string, d: string) => `${cid}|${d}`;
+      const touched = new Set(items.map((x) => key(x.challenge_id, x.date)));
+      const rest = ls.filter((l) => !touched.has(key(l.challenge_id, l.date)));
+      return [...rest, ...items.filter((x) => x.value !== null).map((x) => ({ challenge_id: x.challenge_id, date: x.date, value: x.value as number, entries: x.entries }))];
+    });
+    try { await data.saveLogs(items); }
+    catch (e) { setLogs(prev); throw e; }
+  }, [logs]);
+
   const visible = useMemo(() => visibleActivities(activities), [activities]);
   const memberChallenges = useMemo(() => challenges.filter((c) => !c.cancelled), [challenges]);
   const value = useMemo<Store>(() => ({
-    loading, error, challenges: memberChallenges, allChallenges: challenges, activities: visible, allActivities: activities, logs, reload, saveLog,
+    loading, error, challenges: memberChallenges, allChallenges: challenges, activities: visible, allActivities: activities, logs, reload, saveLog, saveLogs,
     isAdmin: profile?.role === 'admin', newIds, markSeen,
-  }), [loading, error, challenges, memberChallenges, activities, visible, logs, reload, saveLog, profile?.role, newIds, markSeen]);
+  }), [loading, error, challenges, memberChallenges, activities, visible, logs, reload, saveLog, saveLogs, profile?.role, newIds, markSeen]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

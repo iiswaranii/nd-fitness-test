@@ -1,4 +1,3 @@
-import { fmtNum } from '../lib/units';
 import { FinishedSummary } from '../components/FinishedSummary';
 import { fmtMoment, joinByText, regOpensText, fmtWindow } from '../lib/dates';
 import { ReminderPicker, fmtReminder } from '../components/TimeWheel';
@@ -9,11 +8,12 @@ import { Screen } from '../components/Screen';
 import { PullToRefresh, RefreshButton } from '../components/PullToRefresh';
 import { Button, ErrorText } from '../components/Form';
 import { Icon } from '../components/Icon';
-import { Rings } from '../components/Ring';
 import { StatusPill } from '../components/ChallengeCard';
 import { JoinSheet } from '../components/JoinSheet';
 import { AddLinkSheet } from '../components/AddLinkSheet';
-import { EDIT_DAYS, HabitLogger } from '../components/HabitLogger';
+import { ManualActivitySheet } from '../components/ManualActivitySheet';
+import { toneOf } from '../v2/palette';
+import { DayEditor, FunFacts, MyHero, MyStats, Overview, QuoteBanner, Segmented } from '../v2/Parts';
 import { enablePush, pushState } from '../lib/push';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
@@ -22,9 +22,9 @@ import { data } from '../lib/data';
 import { lookOf } from '../lib/look';
 import { audienceText, hasAudience } from '../lib/audience';
 import { STEPS_PER_KM, UNITS, unitKey } from '../lib/units';
-import { canJoin, challengeDays, dayText, fmtValue, goalText, progress, regOpen, status, unitOf } from '../lib/progress';
-import { addDays, fmtDay, fmtKm, fmtHms, longDay, parse, relDay, today } from '../lib/dates';
-import { dayMet, habitByKey, habitGoalText } from '../lib/habits';
+import { canJoin, goalText, progress, regOpen, status } from '../lib/progress';
+import { fmtDay, fmtKm, fmtHms, relDay } from '../lib/dates';
+import { habitByKey, habitGoalText } from '../lib/habits';
 import { friendlyError } from '../lib/errors';
 
 const KM_TARGETS = [0, 2, 3, 5, 8];
@@ -39,9 +39,11 @@ export default function ChallengeDetail() {
   const [tick, setTick] = useState(0);
   const refresh = useCallback(async () => { await reload(); setTick((t) => t + 1); }, [reload]);
   const [join, setJoin] = useState(false);
-  const [log, setLog] = useState(false);
   const [addLink, setAddLink] = useState(false);
   const [leave, setLeave] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [tab, setTab] = useState<'me' | 'all'>('me');
+  useEffect(() => { setTab('me'); }, [id]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -57,12 +59,12 @@ export default function ChallengeDetail() {
   const st = status(c);
   const h = habitByKey(c.habit_key);
   const p = c.joined && st !== 'upcoming' ? progress(c, activities, logs) : null;
-  const target = c.daily_target ?? h?.goal ?? 0;
+  const started = st === 'active' || st === 'finished';
 
   return (
     <Screen back right={<RefreshButton onRefresh={refresh} />}>
       <PullToRefresh onRefresh={refresh}>
-      <div className="stack loose" style={{ ['--c' as string]: look.color }}>
+      <div className={`stack loose t-${toneOf(c)}`} style={{ ['--c' as string]: look.color }}>
         <div className="stack tight">
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <span className="sp lg"><Icon name={look.icon} /></span>
@@ -76,51 +78,33 @@ export default function ChallengeDetail() {
 
         {st === 'finished' ? <FinishedSummary c={c} p={p} /> : null}
 
-        {st !== 'finished' && p ? (
-          <div className="card hero">
-            <Rings rings={[{ pct: p.pct, color: look.color }]} size={124} label={`${Math.round(p.pct)}% complete`}>
-              <b style={{ fontSize: 24 }}>{Math.floor(p.pct)}%</b><span>complete</span>
-            </Rings>
-            <div className="legend">
-              <div><div className="lg-t">Completed</div><div className="lg-v">{fmtValue(c, p.value)}<small>/ {fmtNum(c.target)} {unitOf(c)}</small></div></div>
-              <div>
-                <div className="lg-t">{p.done ? 'Result' : 'Remaining'}</div>
-                <div className="lg-v" style={{ fontSize: 18 }}>{p.done ? 'Goal complete' : <>{fmtValue(c, p.remaining)}<small>{unitOf(c)}</small></>}</div>
-                {st === 'active' && !p.done ? (
-                  <div className="lg-s">{dayText(c)} · <span style={{ color: p.onTrack ? 'var(--good)' : 'var(--warn)', fontWeight: 700 }}>{p.onTrack ? 'On track' : 'Time to catch up'}</span></div>
-                ) : null}
-              </div>
-            </div>
+        <QuoteBanner c={c} />
+
+        {st === 'finished' ? null : started ? (
+          <Segmented value={tab} onChange={setTab} options={[{ id: 'me', label: c.joined ? 'Me' : 'About' }, { id: 'all', label: 'Everyone' }]} />
+        ) : null}
+
+        {tab === 'all' && started && st !== 'finished' ? (
+          <>
+            <Overview c={c} refreshKey={tick} />
+            <Community c={c} refreshKey={tick} />
+          </>
+        ) : null}
+
+        {tab === 'me' || !started || st === 'finished' ? <>
+        {st !== 'finished' && p ? <MyHero c={c} p={p} /> : null}
+
+        {c.joined && c.category === 'activity' && st === 'active' ? (
+          <div className="add-row">
+            <Button variant="strava" onClick={() => setAddLink(true)}><Icon name="link" />Add from Strava</Button>
+            <Button variant="secondary" onClick={() => setManual(true)}><Icon name="camera" />Upload / Manual</Button>
           </div>
         ) : null}
 
-        {c.joined && c.category === 'habit' && h && st === 'active' ? (
-          <Button className="tint" onClick={() => setLog(true)}><Icon name="plus" />Log or edit a day</Button>
-        ) : null}
-        {c.joined && c.category === 'activity' && st === 'active' ? (
-          <Button className="tint" onClick={() => setAddLink(true)}><Icon name="link" />Add a {c.sport === 'run' ? 'run' : c.sport === 'ride' ? 'ride' : 'walk'} from Strava</Button>
-        ) : null}
+        {c.joined && c.category === 'habit' && h && st === 'active' ? <DayEditor c={c} /> : null}
 
-        {st !== 'finished' && p && c.category === 'habit' && h ? (
-          <section className="sec">
-            <div className="sec-h"><h2 className="h2">Your days</h2><span className="small muted">{p.metDays.length} counted</span></div>
-            <div className="days">
-              {[...challengeDays(c, 21)].reverse().map((d) => {
-                const l = logs.find((x) => x.challenge_id === c.id && x.date === d);
-                const met = dayMet(h, target, l?.value);
-                const cls = met ? 'met' : l ? 'miss' : '';
-                return (
-                  <button key={d} className={`day ${cls} ${d === today() ? 'today' : ''}`} title={`${longDay(d)}: ${l ? (met ? 'counted' : 'logged, goal not met') : 'not logged'}`}
-                    aria-label={`${longDay(d)}: ${l ? (met ? 'counted' : 'goal not met') : 'not logged'}`}
-                    onClick={() => (d >= addDays(today(), -(EDIT_DAYS - 1)) && st === 'active' ? setLog(true) : undefined)}>
-                    {parse(d).getDate()}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="small muted">{`Filled = goal met · Tinted = logged but missed · Grey = not logged. Tap a recent day to log or correct it (last ${EDIT_DAYS} days).`}</p>
-          </section>
-        ) : null}
+        {st !== 'finished' && p ? <FunFacts c={c} p={p} /> : null}
+        {st !== 'finished' && p && (c.category === 'activity' || h) ? <MyStats c={c} p={p} /> : null}
 
         {c.joined && c.category === 'activity' && st === 'active' ? (
           <section className="card stack tight">
@@ -154,11 +138,9 @@ export default function ChallengeDetail() {
           </section>
         ) : null}
 
-        {st !== 'upcoming' && st !== 'cancelled' && st !== 'finished' ? <Community c={c} refreshKey={tick} /> : null}
-
         {st !== 'finished' ? <div className="kv">
           <div className="wide"><div className="k">Goal</div><div className="v">{goalText(c)}</div></div>
-          {h ? <div className="wide"><div className="k">A day counts when</div><div className="v">{habitGoalText(h, target)}</div></div> : null}
+          {h ? <div className="wide"><div className="k">A day counts when</div><div className="v">{habitGoalText(h, c.daily_target ?? h.goal ?? 0)}</div></div> : null}
           <div><div className="k">Dates · your time</div><div className="v">{fmtWindow(c)}</div></div>
           <div><div className="k">Members</div><div className="v">{c.member_count}</div></div>
           <div><div className="k">Registration opens</div><div className="v">{regOpen(c) ? 'Open now' : regOpensText(c)}</div></div>
@@ -213,11 +195,12 @@ export default function ChallengeDetail() {
             </div>
           ) : <p className="legal">Enrolment for this challenge is closed.</p>
         ) : null}
+        </> : null}
       </div>
       </PullToRefresh>
 
       <JoinSheet c={join ? c : null} onClose={() => setJoin(false)} />
-      <HabitLogger c={c} open={log} onClose={() => setLog(false)} />
+      <ManualActivitySheet open={manual} onClose={() => setManual(false)} />
       <AddLinkSheet open={addLink} forChallenge={c} onClose={() => setAddLink(false)} />
       <Sheet open={leave} onClose={() => setLeave(false)} label="Leave challenge">
         <h2 className="h1" style={{ fontSize: 24 }}>Leave this challenge?</h2>

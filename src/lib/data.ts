@@ -27,6 +27,8 @@ export interface DataApi {
   myActivities(): Promise<Activity[]>;
   myLogs(): Promise<HabitLog[]>;
   saveLog(challengeId: string, date: string, value: number | null, entries: number[]): Promise<void>;
+  /** Several days (and challenges) at once: one request to save, one to clear. */
+  saveLogs(items: LogEdit[]): Promise<void>;
   /**
    * Reads a Strava activity from a pasted link and saves it. When Strava doesn't show the numbers publicly,
    * returns { needsStats } with what it could read; call again with `manual` (distance and time from Strava).
@@ -41,6 +43,8 @@ export interface DataApi {
   participants(challengeId: string): Promise<Participant[]>;
   /** Members of a challenge with the data needed to rank them. Members of the challenge and admins only. */
   board(challengeId: string): Promise<Participant[]>;
+  /** Totals for a challenge's Everyone dashboard (counts only). null when the database doesn't have it yet. */
+  overview(challengeId: string): Promise<Overview | null>;
   /** Admin: one row per member for the insights page. */
   memberStats(): Promise<MemberStat[]>;
   /** Test environment only: latest login codes (admins). */
@@ -56,6 +60,10 @@ export interface DataApi {
  * followers-only activities).
  */
 /** The Strava web address inside shared text ("Check out Swaran Singh on Strava https://strava.app.link/…"). */
+export type Overview = { members: number; places: { name: string; n: number }[]; gender?: { male: number; female: number; other: number }; ages?: Record<string, number> };
+
+export type LogEdit = { challenge_id: string; date: string; value: number | null; entries: number[] };
+
 export type ManualActivity = { sport: Sport; date: string; time: string | null; km: number | null; steps: number | null; moving_s: number | null; source: 'manual' | 'screenshot' };
 
 export function stravaUrlIn(text: string): string | null {
@@ -230,6 +238,16 @@ const supabaseData: DataApi = {
     const { error } = await sb().from('habit_logs').upsert({ user_id: me, challenge_id: challengeId, day: date, value, entries });
     if (error) throw error;
   },
+  async saveLogs(items) {
+    const me = await uid();
+    const ups = items.filter((x) => x.value !== null).map((x) => ({ user_id: me, challenge_id: x.challenge_id, day: x.date, value: x.value, entries: x.entries }));
+    const dels = items.filter((x) => x.value === null);
+    if (ups.length) { const { error } = await sb().from('habit_logs').upsert(ups); if (error) throw error; }
+    for (const cid of [...new Set(dels.map((d) => d.challenge_id))]) {
+      const { error } = await sb().from('habit_logs').delete().eq('user_id', me).eq('challenge_id', cid).in('day', dels.filter((d) => d.challenge_id === cid).map((d) => d.date));
+      if (error) throw error;
+    }
+  },
   async linkStravaProfile(url) {
     const { data, error } = await invoke('strava-activity', { action: 'link-profile', url: stravaUrlIn(url) ?? url });
     if (error) throw await fnError(error);
@@ -279,6 +297,11 @@ const supabaseData: DataApi = {
         logs: (logs ?? []).filter((l) => l.user_id === m.user_id).map((l) => ({ challenge_id: l.challenge_id, date: l.day, value: Number(l.value), entries: (l.entries ?? []).map(Number) })),
       };
     });
+  },
+  async overview(challengeId) {
+    const { data, error } = await sb().rpc('challenge_overview', { cid: challengeId });
+    if (error) { if (/challenge_overview|PGRST202|schema cache/i.test(error.message + (error.code ?? ''))) return null; throw error; }
+    return (data as Overview) ?? null;
   },
   async board(challengeId) {
     const { data, error } = await sb().rpc('challenge_board', { cid: challengeId });
@@ -422,6 +445,10 @@ const demoData: DataApi = {
     s.logs[m.id] = list;
     save(s);
   },
+  async saveLogs(items) {
+    await wait(250);
+    for (const x of items) await this.saveLog(x.challenge_id, x.date, x.value, x.entries);
+  },
   async linkStravaProfile(url) {
     await wait(500);
     if (!/strava\.(com\/athletes\/\d+|app\.link\/\w+)/.test(url)) throw new Error('That isn’t a Strava profile link. In Strava, open your profile, tap Share, then Copy link.');
@@ -474,6 +501,15 @@ const demoData: DataApi = {
       activities: s.activities[x.user_id] ?? [],
       logs: (s.logs[x.user_id] ?? []).filter((l) => l.challenge_id === cid),
     }));
+  },
+  async overview(cid) {
+    const ps = await this.board(cid);
+    const n = ps.length;
+    const places = Object.entries(ps.reduce<Record<string, number>>((m, p) => { const k = p.country === 'India' || !p.country ? 'Punjab' : p.country; m[k] = (m[k] ?? 0) + 1; return m; }, {}))
+      .map(([name, k]) => ({ name, n: k })).sort((a, b) => b.n - a.n).slice(0, 6);
+    if (n < 5) return { members: n, places };
+    const f = Math.round(n * 0.46);
+    return { members: n, places, gender: { male: n - f - 1, female: f, other: 1 }, ages: { 'Under 18': Math.round(n * .08), '18–29': Math.round(n * .27), '30–44': Math.round(n * .33), '45–59': Math.round(n * .2), '60+': Math.round(n * .09), 'Not given': Math.max(0, n - Math.round(n * .97)) } };
   },
   async board(cid) {
     const s = load(), m = await me();
