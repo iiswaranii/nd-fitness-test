@@ -645,3 +645,18 @@ details.v-settings > .stack { margin-top: 16px; }
   transform: translate(calc((50% - var(--mx)) * .9), calc((50% - var(--my)) * .7)); }
 .v-holo .gloss::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.12), transparent 20%, transparent 85%, rgba(0,0,0,.08)); }
 .v-holo .glitter { mix-blend-mode: normal; }
+
+/* Holo v4: hard clip to the rounded card (also on iPhone), dense canvas glitter over the whole card */
+.v-holo { border-radius: 19px; overflow: visible; }
+.v-holo .clip { position: absolute; inset: 0; border-radius: 19px; overflow: hidden; clip-path: inset(0 round 19px); -webkit-mask-image: -webkit-radial-gradient(white, black); isolation: isolate; transform: translateZ(0); }
+.v-holo::after { border-radius: 19px; }
+.v-holo .glitter { left: 0; top: 0; width: 100%; height: 100%; border-radius: 0; mix-blend-mode: normal; }
+.v-holo .sheen::before { transform: translate(calc((var(--mx) - 50%) * .7), calc((var(--my) - 50%) * .6)); }
+.v-holo .gloss::before { transform: translate(calc((50% - var(--mx)) * .7), calc((50% - var(--my)) * .55)); }
+.v-holo .gloss { opacity: .42; }
+.v-holo .glare { opacity: calc(.12 + var(--hyp) * .45); }
+.v-motion { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 99px; border: 0; background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-weight: 800; font-size: 13px; }
+.v-motion .knob { width: 38px; height: 22px; border-radius: 99px; background: var(--track); position: relative; transition: background .2s; }
+.v-motion .knob::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .25s var(--ease); }
+.v-motion[aria-checked="true"] .knob { background: var(--ok); }
+.v-motion[aria-checked="true"] .knob::after { transform: translateX(16px); }

@@ -144,13 +144,18 @@ export async function shareCardImage(c: CardData, name: string, city: string | n
 
 let gyroOn = false;
 const HINT = 'ndf-card-hint-seen';
+const MOTION = 'ndf-card-motion';
 const needsGyroPermission = () => typeof (globalThis.DeviceOrientationEvent as unknown as { requestPermission?: unknown })?.requestPermission === 'function';
 const gyroListeners = new Set<() => void>();
+/** "Card motion" (moving the phone tilts the cards): on unless the member turns it off in the Feed. */
+export const motionOn = () => { try { return localStorage.getItem(MOTION) !== 'off'; } catch { return true; } };
+export function setMotion(on: boolean) { try { localStorage.setItem(MOTION, on ? 'on' : 'off'); } catch { /* ignore */ } gyroListeners.forEach((f) => f()); if (on) enableMotion(); }
 /**
- * Motion is on by default. Android and most phones just work. iPhones only allow it after the person taps
- * something once, so the first tap anywhere on the page asks (one time), and every card starts moving.
+ * Android and most phones give motion straight away. iPhones only after the person taps something once, so
+ * the first tap anywhere on the page asks (one time) and from then on every card moves with the phone.
  */
 export function enableMotion() {
+  if (!motionOn()) return;
   if (gyroOn || !needsGyroPermission()) { gyroOn = true; return; }
   const ask = async () => {
     document.removeEventListener('touchend', ask, true); document.removeEventListener('click', ask, true);
@@ -163,61 +168,66 @@ export function enableMotion() {
 }
 
 /**
- * Glitter: flakes of different sizes at three depths. Deeper flakes slide less as the card tilts (parallax),
- * and each flake flashes a rainbow colour only when the light catches its angle, like real holo glitter.
+ * Holo glitter, like the "sparkle" foil on real cards: a dense field of tiny grains over the whole card plus a
+ * few bigger star flakes. Every grain has its own facet angle, so as the card tilts different grains catch the
+ * light and flash in rainbow colours, brightest along a band of light that sweeps across the card. Grains sit at
+ * three depths and slide by different amounts, which gives the glitter real depth. Redrawn only when the tilt changes.
  */
-function Glitter({ tilt, seed }: { tilt: React.MutableRefObject<{ x: number; y: number }>; seed: number }) {
+function Glitter({ x, y, seed, photo }: { x: number; y: number; seed: number; photo: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [ver, setVer] = useState(0);
+  const st = useRef<{ grains: Float32Array; stars: { x: number; y: number; s: number; d: number; a: number; h: number }[]; w: number; h: number; dpr: number } | null>(null);
   useEffect(() => {
     const cv = ref.current; if (!cv) return;
-    const c2 = cv.getContext('2d'); if (!c2) return;
-    const ctx: CanvasRenderingContext2D = c2;
     let r = seed || 7; const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
-    const flakes = Array.from({ length: 170 }, () => {
-      const big = rnd() < .16;
-      return { x: rnd(), y: rnd(), s: big ? 2.6 + rnd() * 3 : .7 + rnd() * 1.4, d: [.35, .7, 1.1][Math.floor(rnd() * 3)], a: rnd() * Math.PI * 2, h: rnd() * 360, big };
-    });
-    let raf = 0, seen = true, w = 0, h = 0, dpr = 1, last = '';
-    const size = () => { dpr = Math.min(2, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; last = ''; };
+    const N = 5200, g = new Float32Array(N * 5); // x, y, depth, facet angle, size
+    for (let i = 0; i < N; i++) { g[i * 5] = rnd(); g[i * 5 + 1] = rnd(); g[i * 5 + 2] = [.3, .65, 1][Math.floor(rnd() * 3)]; g[i * 5 + 3] = rnd() * Math.PI * 2; g[i * 5 + 4] = .7 + rnd() * 1.1; }
+    const stars = Array.from({ length: 16 }, () => ({ x: rnd(), y: rnd() * .7, s: 2 + rnd() * 3.2, d: [.5, 1, 1.4][Math.floor(rnd() * 3)], a: rnd() * Math.PI * 2, h: rnd() * 360 }));
+    const size = () => { const dpr = Math.min(2, devicePixelRatio || 1); const w = cv.clientWidth, h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; st.current = { grains: g, stars, w, h, dpr }; setVer((v) => v + 1); };
     size();
-    const ro = new ResizeObserver(size); ro.observe(cv);
-    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) loop(); }, { threshold: 0 });
-    io.observe(cv);
-    const star = (x: number, y: number, s: number) => {
-      ctx.beginPath();
-      ctx.moveTo(x, y - s * 2.4); ctx.quadraticCurveTo(x + s * .35, y - s * .35, x + s * 2.4, y); ctx.quadraticCurveTo(x + s * .35, y + s * .35, x, y + s * 2.4);
-      ctx.quadraticCurveTo(x - s * .35, y + s * .35, x - s * 2.4, y); ctx.quadraticCurveTo(x - s * .35, y - s * .35, x, y - s * 2.4); ctx.fill();
-    };
-    function loop() {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        if (!seen) return;
-        const { x: tx, y: ty } = tilt.current;
-        const key = `${tx.toFixed(2)},${ty.toFixed(2)},${w}`;
-        if (key !== last) {
-          last = key;
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          ctx.clearRect(0, 0, w, h);
-          const phase = (ty * .11 + tx * .085) * Math.PI; // where the light is
-          for (const f of flakes) {
-            const px = f.x * w + ty * f.d * 1.1, py = f.y * h - tx * f.d * 1.1;
-            const lit = Math.pow(Math.max(0, Math.cos(f.a - phase)), f.big ? 6 : 10);
-            const a = .22 + lit * .78;
-            const hue = (f.h + phase * 120 + f.a * 40) % 360;
-            ctx.fillStyle = `hsla(${hue}, 100%, ${70 + lit * 25}%, ${a})`;
-            if (f.big) {
-              if (lit > .25) { ctx.shadowColor = `hsla(${hue}, 100%, 70%, ${lit})`; ctx.shadowBlur = 12 * lit; }
-              star(px, py, f.s * (.6 + lit * .7));
-              ctx.shadowBlur = 0;
-            } else { ctx.beginPath(); ctx.arc(px, py, f.s * (.7 + lit * .6), 0, Math.PI * 2); ctx.fill(); }
-          }
-        }
-        loop();
-      });
-    }
-    loop();
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
-  }, [seed, tilt]);
+    const ro = new ResizeObserver(() => { size(); }); ro.observe(cv);
+    return () => ro.disconnect();
+  }, [seed]);
+  useEffect(() => {
+    const cv = ref.current, S = st.current; if (!cv || !S) return;
+    const ctx = cv.getContext('2d'); if (!ctx) return;
+    const raf = requestAnimationFrame(() => {
+      const { grains: g, stars, w, h, dpr } = S;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.save(); ctx.beginPath(); ctx.roundRect(0, 0, w, h, w * .054); ctx.clip();
+      const phase = (y * .075 + x * .06) * Math.PI;       // which facets face the light
+      const band = .5 + y / 34 - x / 40;                 // where the light band crosses the card
+      const hyp = Math.min(1, Math.hypot(x, y) / 16);
+      const base = photo ? .13 : .2;
+      for (let i = 0; i < g.length; i += 5) {
+        const gx = g[i], gy = g[i + 1], d = g[i + 2], fa = g[i + 3], gs = g[i + 4];
+        const u = gx * .62 + gy * .38;
+        const inBand = Math.exp(-((u - band) ** 2) / .02);
+        const lit = Math.pow(Math.max(0, Math.cos(fa - phase)), 8) * (.3 + inBand * (.5 + hyp * .6));
+        const a = base * (.3 + inBand * .7) + lit;
+        if (a < .045) continue;
+        const hue = (fa * 57.3 + u * 220 + phase * 90) % 360;
+        ctx.fillStyle = `hsla(${hue}, 90%, ${52 + lit * 40}%, ${Math.min(1, a)})`;
+        const sz = gs * (lit > .4 ? 1.6 : 1);
+        ctx.fillRect(gx * w + y * d * .9, gy * h - x * d * .9, sz, sz);
+      }
+      for (const f of stars) {
+        const lit = Math.pow(Math.max(0, Math.cos(f.a - phase * 1.3)), 6);
+        if (lit < .06) continue;
+        const px = f.x * w + y * f.d, py = f.y * h - x * f.d, s2 = f.s * (.5 + lit * .9);
+        const hue = (f.h + phase * 120) % 360;
+        ctx.fillStyle = `hsla(${hue}, 100%, 85%, ${lit})`;
+        ctx.shadowColor = `hsla(${hue}, 100%, 70%, ${lit})`; ctx.shadowBlur = 10 * lit;
+        ctx.beginPath();
+        ctx.moveTo(px, py - s2 * 2.6); ctx.quadraticCurveTo(px + s2 * .3, py - s2 * .3, px + s2 * 2.6, py); ctx.quadraticCurveTo(px + s2 * .3, py + s2 * .3, px, py + s2 * 2.6);
+        ctx.quadraticCurveTo(px - s2 * .3, py + s2 * .3, px - s2 * 2.6, py); ctx.quadraticCurveTo(px - s2 * .3, py - s2 * .3, px, py - s2 * 2.6); ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+      ctx.restore();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [x, y, photo, ver]);
   return <canvas ref={ref} className="glitter" aria-hidden="true" />;
 }
 
@@ -226,62 +236,66 @@ export function Card3D({ c, name, city, quote, live = true, hint = false }: { c:
   const [t, setT] = useState({ x: 0, y: 0, on: false });
   const drag = useRef(false);
   const [showHint, setShowHint] = useState(() => { try { return hint && !localStorage.getItem(HINT); } catch { return hint; } });
-  const [gyro, setGyro] = useState(gyroOn || !needsGyroPermission());
-  const tiltRef = useRef({ x: 0, y: 0 });
-  tiltRef.current = { x: t.x, y: t.y };
-  useEffect(() => { enableMotion(); const f = () => setGyro(true); gyroListeners.add(f); return () => { gyroListeners.delete(f); }; }, []);
+  const [gyro, setGyro] = useState(() => motionOn() && (gyroOn || !needsGyroPermission()));
+  useEffect(() => { enableMotion(); const f = () => setGyro(motionOn() && (gyroOn || !needsGyroPermission())); gyroListeners.add(f); return () => { gyroListeners.delete(f); }; }, []);
 
   useEffect(() => {
     if (!live || !gyro) return;
     const el = ref.current;
-    let seen = false, base: { b: number; g: number } | null = null;
-    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; }, { threshold: .4 });
-    if (el) io.observe(el);
+    let base: { b: number; g: number } | null = null, raf = 0, next: { x: number; y: number } | null = null, prev = { x: 0, y: 0 };
     const on = (e: DeviceOrientationEvent) => {
-      if (!seen || drag.current || e.beta === null || e.gamma === null) return;
+      if (drag.current || e.beta === null || e.gamma === null) return;
       base ??= { b: e.beta, g: e.gamma };
+      // The resting point slowly follows how the phone is held, so the card reacts to movement, not posture.
       base = { b: base.b * .97 + e.beta * .03, g: base.g * .97 + e.gamma * .03 };
-      setT({ x: Math.max(-24, Math.min(24, (e.beta - base.b) * -1.6)), y: Math.max(-24, Math.min(24, (e.gamma - base.g) * 1.6)), on: true });
+      next = { x: Math.max(-24, Math.min(24, (e.beta - base.b) * -1.6)), y: Math.max(-24, Math.min(24, (e.gamma - base.g) * 1.6)) };
+      if (!raf) raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (next && (Math.abs(next.x - prev.x) > .25 || Math.abs(next.y - prev.y) > .25)) { prev = next; setT({ ...next, on: true }); }
+      });
     };
-    window.addEventListener('deviceorientation', on);
-    return () => { window.removeEventListener('deviceorientation', on); io.disconnect(); };
+    // Only listen while the card is on screen (saves battery with many cards in the feed).
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) window.addEventListener('deviceorientation', on);
+      else { window.removeEventListener('deviceorientation', on); base = null; }
+    }, { threshold: .2 });
+    if (el) io.observe(el);
+    return () => { window.removeEventListener('deviceorientation', on); io.disconnect(); cancelAnimationFrame(raf); };
   }, [live, gyro]);
 
   const used = () => { if (showHint) { setShowHint(false); try { localStorage.setItem(HINT, '1'); } catch { /* ignore */ } } };
-  const askGyro = async () => {
-    if (gyro) return;
-    try { const r = await (DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }).requestPermission(); if (r === 'granted') { gyroOn = true; setGyro(true); } } catch { /* touch only */ }
-  };
   const move = (x: number, y: number) => {
     const r = ref.current!.getBoundingClientRect();
-    setT({ x: ((y - r.top) / r.height - .5) * -36, y: ((x - r.left) / r.width - .5) * 40, on: true });
+    setT({ x: Math.max(-22, Math.min(22, ((y - r.top) / r.height - .5) * -36)), y: Math.max(-22, Math.min(22, ((x - r.left) / r.width - .5) * 40)), on: true });
   };
   const o = { x: t.y * .9, y: -t.x * .9 }; // layer offsets in card units
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const base = useMemo(() => baseSvg(c, o, !!c.photo, uid), [c, o.x, o.y, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const panels = useMemo(() => panelsSvg(c, name, city, quote, o) + multiBrand(c) + logoTag(c, o), [c, name, city, quote, o.x, o.y]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mx = 50 + Math.max(-24, Math.min(24, t.y)) * 1.4, my = 50 - Math.max(-24, Math.min(24, t.x)) * 1.4;
+
   return (
     <div className="v-tcg-wrap">
       <div ref={ref} className={`v-holo${t.on ? ' on' : ''}${showHint ? ' wobble' : ''}`} role="img"
         aria-label={`${name}'s card: ${c.multi ? `${c.multi.length} challenges` : c.title}, ${Math.floor(c.pct)}% done. “${QUOTES[quote]}”`}
-        style={{ ['--rx' as string]: `${t.x}deg`, ['--ry' as string]: `${t.y}deg`, ['--mx' as string]: `${50 + t.y * 2.4}%`, ['--my' as string]: `${50 - t.x * 2.4}%`, ['--hyp' as string]: `${Math.min(1, Math.hypot(t.x, t.y) / 16)}` }}
-        onPointerDown={(e) => { used(); askGyro(); drag.current = true; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); move(e.clientX, e.clientY); }}
+        style={{ ['--rx' as string]: `${t.x}deg`, ['--ry' as string]: `${t.y}deg`, ['--mx' as string]: `${mx}%`, ['--my' as string]: `${my}%`, ['--hyp' as string]: `${Math.min(1, Math.hypot(t.x, t.y) / 16)}` }}
+        onPointerDown={(e) => { used(); drag.current = true; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); move(e.clientX, e.clientY); }}
         onPointerMove={(e) => { if (drag.current || e.pointerType === 'mouse') move(e.clientX, e.clientY); }}
         onPointerUp={() => { drag.current = false; setT({ x: 0, y: 0, on: false }); }}
         onPointerCancel={() => { drag.current = false; setT({ x: 0, y: 0, on: false }); }}
         onPointerLeave={() => { if (!drag.current) setT({ x: 0, y: 0, on: false }); }}>
-        <svg viewBox={`0 0 ${W} ${H}`} className="layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: base }} />
-        {c.photo ? <div className="photo" style={{ backgroundImage: `url("${c.photo}")`, transform: `translate(${o.x * -.3}px, ${o.y * -.3}px) scale(1.04)` }} /> : null}
-        <div className="foil" aria-hidden="true" />
-        <Glitter tilt={tiltRef} seed={uid.length * 97 + c.title.length * 31} />
-        <svg viewBox={`0 0 ${W} ${H}`} className="layer front" aria-hidden="true" dangerouslySetInnerHTML={{ __html: panels }} />
-        <div className="sheen" aria-hidden="true" />
-        <div className="gloss" aria-hidden="true" />
-        <div className="glare" aria-hidden="true" />
+        <div className="clip">
+          <svg viewBox={`0 0 ${W} ${H}`} className="layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: base }} />
+          {c.photo ? <div className="photo" style={{ backgroundImage: `url("${c.photo}")`, transform: `translate(${o.x * -.3}px, ${o.y * -.3}px) scale(1.05)` }} /> : null}
+          <div className="foil" aria-hidden="true" />
+          <svg viewBox={`0 0 ${W} ${H}`} className="layer front" aria-hidden="true" dangerouslySetInnerHTML={{ __html: panels }} />
+          <Glitter x={t.x} y={t.y} seed={uid.length * 97 + c.title.length * 31} photo={!!c.photo} />
+          <div className="sheen" aria-hidden="true" />
+          <div className="gloss" aria-hidden="true" />
+          <div className="glare" aria-hidden="true" />
+        </div>
       </div>
-      {showHint ? (
-        <div className="v-tcg-hint" aria-hidden="true"><span className="hand">👆</span>Tilt your phone or drag the card</div>
-      ) : null}
+      {showHint ? <div className="v-tcg-hint" aria-hidden="true"><span className="hand">👆</span>Tilt your phone or drag the card</div> : null}
     </div>
   );
 }

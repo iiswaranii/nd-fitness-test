@@ -18,7 +18,7 @@ import type { Activity, Challenge, HabitLog } from '../lib/types';
 import { toneOf } from './palette';
 import { todayPct } from './Rings';
 import { feedApi, forgetCardPhoto, myCardPhoto, QUOTES, uploadCardPhoto, type CardData, type Post } from './feedData';
-import { Card3D, shareCardImage } from './ShareCard';
+import { Card3D, motionOn, setMotion, shareCardImage } from './ShareCard';
 
 function cardFor(c: Challenge, acts: Activity[], logs: HabitLog[]): CardData {
   const p = progress(c, acts, logs);
@@ -41,6 +41,7 @@ export default function Feed() {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [ready, setReady] = useState(true);
   const [compose, setCompose] = useState(false);
+  const [motion, setMotionState] = useState(motionOn());
   const load = useCallback(async () => { try { const r = await feedApi.list(); setPosts(r.posts); setReady(r.ready); } catch { setPosts([]); } }, []);
   useEffect(() => { load(); }, [load, challenges.length]);
 
@@ -57,7 +58,12 @@ export default function Feed() {
     <Page>
       <PullToRefresh onRefresh={load}>
         <div className="stack loose">
-          <div className="v-hello v-rise"><div className="grow"><p className="sub">Cheer each other on</p><p className="hi">Feed</p></div></div>
+          <div className="v-hello v-rise">
+            <div className="grow"><p className="sub">Cheer each other on</p><p className="hi">Feed</p></div>
+            <button className="v-motion" role="switch" aria-checked={motion} onClick={() => { setMotion(!motion); setMotionState(!motion); }} title="Cards move when you move your phone">
+              📳 Card motion<span className="knob" aria-hidden="true" />
+            </button>
+          </div>
 
           {mine.length ? (
             <button className={`v-share-cta v-rise${postedToday ? ' done' : ''}`} onClick={() => setCompose(true)}>
