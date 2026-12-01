@@ -3,7 +3,7 @@ import { Icon } from './Icon';
 import { useStore } from '../lib/store';
 
 /** Switching tabs replaces the page instead of adding to history, so Back never walks through old tabs.
- * Five places: Today · Results · (big) Challenges · Log · Profile. Admin tools open from Profile. */
+ * Five places: Today · Feed · (big) Challenges · Log · Profile (results live in Profile). Admin tools open from Profile. */
 export function TabBar() {
   const { newIds } = useStore();
   // Red count = new challenges the member hasn't looked at yet. Seeing them (or joining) clears it.
@@ -17,7 +17,7 @@ export function TabBar() {
   return (
     <nav className="tabbar v-tabbar" style={{ ['--n' as string]: 5 }} aria-label="Main">
       {tab('/', 'Today', 'home', true)}
-      {tab('/results', 'Results', 'podium')}
+      {tab('/feed', 'Feed', 'heart')}
       <NavLink to="/challenges" replace className="tab v-center">
         <span className="v-center-btn" aria-hidden="true"><Icon name="trophy" /></span>
         <span className="tab-l">Challenges</span>

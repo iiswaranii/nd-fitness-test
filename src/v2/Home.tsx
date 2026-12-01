@@ -22,7 +22,7 @@ import type { Challenge, HabitLog } from '../lib/types';
 import { toneOf } from './palette';
 import { lookOf } from '../lib/look';
 import { EDIT_DAYS, quickable, stateOf, tapValue, targetOf } from './quick';
-import { TodayRings, todayPct } from './Rings';
+import { RingCards, todayPct } from './Rings';
 
 
 export default function Home() {
@@ -97,7 +97,7 @@ export default function Home() {
 
           {error ? <p className="notice">{error}</p> : null}
 
-          {active.length ? <TodayRings items={[...habits, ...exercise]} /> : null}
+          {active.length ? <RingCards items={[...exercise, ...habits]} /> : null}
 
           {noDob ? (
             <button className="card row" style={{ gap: 12, textAlign: 'left', width: '100%' }} onClick={() => nav('/profile')}>

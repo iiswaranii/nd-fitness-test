@@ -1,0 +1,119 @@
+/**
+ * Feed data. Members can only post their own progress card (numbers the app already has) with a quote
+ * from QUOTES. One post a day. Posts are kept for 6 months.
+ */
+import { supabase } from '../lib/supabase';
+import { auth } from '../lib/auth';
+import { today } from '../lib/dates';
+import type { Tone } from './palette';
+import { samplesOn } from './samples';
+
+export const QUOTES = [
+  'Small steps, every day.',
+  'Showing up is the win.',
+  'Stronger than yesterday.',
+  'One day at a time.',
+  'Consistency beats intensity.',
+  'Healthy body, peaceful mind.',
+  'Together we go further.',
+  'Progress, not perfection.',
+  'My health, my commitment.',
+  'Every day counts.',
+];
+
+/** What a card shows. Kept small; it's all the server stores for a post. */
+export type CardData = {
+  title: string; tone: Tone; icon: string;
+  day: number; days: number;
+  value: number; target: number; unit: string; pct: number;
+  today?: number; // today's ring, 0–100
+  streak?: number;
+  done: boolean;
+};
+export type Post = {
+  id: string; user_id: string; name: string; city: string | null; challenge_id: string | null; day: string;
+  kind: 'progress' | 'finished'; quote: number; card: CardData; created_at: string; cheers: number; cheered: boolean; mine: boolean;
+};
+
+const LOCAL = 'ndf-feed-v1';
+const local = (): Post[] => { try { return JSON.parse(localStorage.getItem(LOCAL) || '[]'); } catch { return []; } };
+const saveLocal = (p: Post[]) => { try { localStorage.setItem(LOCAL, JSON.stringify(p.slice(0, 200))); } catch { /* ignore */ } };
+const sixMonths = () => Date.now() - 180 * 864e5;
+
+/** Made-up posts so the feed has life while trying the sample challenges. */
+function samplePosts(): Post[] {
+  const names = ['Harjit', 'Simran', 'Gurpreet', 'Navneet', 'Jaswant', 'Manpreet', 'Baljit', 'Kuldeep'];
+  const cities = ['Ludhiana', 'Birmingham', 'Jalandhar', 'Toronto', 'Sirsa', 'Delhi', 'Nairobi', 'Amritsar'];
+  const cards: [string, Tone, string, number, number, number, number, string, boolean][] = [
+    ['21 Day Hydration', 'aqua', 'drop', 13, 21, 12, 21, 'days', false],
+    ['100 km in November', 'lime', 'walk', 13, 30, 72.4, 100, 'km', false],
+    ['Amrit Vela Challenge', 'lavender', 'moon', 13, 21, 11, 21, 'days', false],
+    ['Diwali 50 km Walk', 'lime', 'walk', 14, 14, 54.2, 50, 'km', true],
+    ['No Junk Food Month', 'sun', 'leaf', 6, 30, 6, 30, 'days', false],
+    ['October Steps', 'peach', 'pulse', 21, 21, 21, 21, 'days', true],
+    ['21 Day Hydration', 'aqua', 'drop', 12, 21, 10, 21, 'days', false],
+    ['100 km in November', 'lime', 'walk', 12, 30, 41.8, 100, 'km', false],
+  ];
+  return cards.map(([title, tone, icon, day, days, value, target, unit, done], i) => ({
+    id: `sample-post-${i}`, user_id: `sample-u${i}`, name: names[i], city: cities[i], challenge_id: null, day: today(),
+    kind: done ? 'finished' : 'progress', quote: (i * 3) % QUOTES.length,
+    card: { title, tone, icon, day, days, value, target, unit, pct: Math.min(100, (value / target) * 100), today: done ? 100 : [100, 80, 100, 0, 100, 100, 60, 45][i], streak: [5, 0, 9, 0, 6, 21, 3, 0][i], done },
+    created_at: new Date(Date.now() - (i * 2 + 1) * 3600e3).toISOString(), cheers: [24, 18, 41, 63, 9, 88, 12, 7][i], cheered: false, mine: false,
+  }));
+}
+
+export const feedApi = {
+  async list(): Promise<{ posts: Post[]; ready: boolean }> {
+    const me = (await auth.currentUser())?.id;
+    let posts: Post[] = [], ready = true;
+    if (supabase) {
+      const { data, error } = await supabase.rpc('feed', { before_id: null });
+      if (error) ready = false;
+      else posts = (data ?? []).map((r: Omit<Post, 'mine' | 'id'> & { id: number }) => ({ ...r, id: String(r.id), mine: r.user_id === me }));
+    } else posts = local().filter((p) => Date.parse(p.created_at) > sixMonths()).map((p) => ({ ...p, mine: p.user_id === me }));
+    const cheered = new Set<string>(JSON.parse(localStorage.getItem('ndf-feed-cheers') || '[]'));
+    const extra = samplesOn() ? samplePosts().map((p) => ({ ...p, cheered: cheered.has(p.id), cheers: p.cheers + (cheered.has(p.id) ? 1 : 0) })) : [];
+    return { posts: [...posts, ...extra].sort((a, b) => b.created_at.localeCompare(a.created_at)), ready };
+  },
+  async post(p: { challenge_id: string | null; kind: Post['kind']; quote: number; card: CardData }): Promise<void> {
+    const u = await auth.currentUser();
+    if (!u) throw new Error('Please log in again.');
+    if (supabase) {
+      const { error } = await supabase.from('posts').insert({ user_id: u.id, challenge_id: p.challenge_id?.startsWith('sample-') ? null : p.challenge_id, day: today(), kind: p.kind, quote: p.quote, card: p.card });
+      if (error) {
+        if (error.code === '23505') throw new Error('You’ve already shared a card today. Come back tomorrow!');
+        if (error.code === '42P01' || /posts/.test(error.message) && /exist|schema cache/i.test(error.message)) throw new Error('The feed switches on after the next database update.');
+        throw error;
+      }
+      return;
+    }
+    const all = local();
+    if (all.some((x) => x.user_id === u.id && x.day === today())) throw new Error('You’ve already shared a card today. Come back tomorrow!');
+    const prof = await auth.getProfile(u.id);
+    all.unshift({ id: `p${Date.now()}`, user_id: u.id, name: (prof?.full_name || 'You').split(' ')[0], city: prof?.city ?? null, challenge_id: p.challenge_id, day: today(), kind: p.kind, quote: p.quote, card: p.card, created_at: new Date().toISOString(), cheers: 0, cheered: false, mine: true });
+    saveLocal(all);
+  },
+  async cheer(post: Post, on: boolean): Promise<void> {
+    if (post.id.startsWith('sample-post-')) {
+      const s = new Set<string>(JSON.parse(localStorage.getItem('ndf-feed-cheers') || '[]'));
+      if (on) s.add(post.id); else s.delete(post.id);
+      localStorage.setItem('ndf-feed-cheers', JSON.stringify([...s]));
+      return;
+    }
+    const u = await auth.currentUser();
+    if (!u) return;
+    if (supabase) {
+      const q = on ? supabase.from('post_cheers').insert({ post_id: Number(post.id), user_id: u.id }) : supabase.from('post_cheers').delete().eq('post_id', Number(post.id)).eq('user_id', u.id);
+      const { error } = await q;
+      if (error && error.code !== '23505') throw error;
+      return;
+    }
+    const all = local();
+    const x = all.find((y) => y.id === post.id);
+    if (x) { x.cheered = on; x.cheers = Math.max(0, x.cheers + (on ? 1 : -1)); saveLocal(all); }
+  },
+  async remove(post: Post): Promise<void> {
+    if (supabase) { const { error } = await supabase.from('posts').delete().eq('id', Number(post.id)); if (error) throw error; return; }
+    saveLocal(local().filter((x) => x.id !== post.id));
+  },
+};

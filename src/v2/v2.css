@@ -384,3 +384,80 @@ details.v-settings > .stack { margin-top: 16px; }
 .v-ex-acts button { border: 0; border-radius: 14px; padding: 11px 8px; font-weight: 800; font-size: 13.5px; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--tw); color: var(--ti); }
 .v-ex-acts button.strava { background: var(--strava); color: #fff; }
 .v-ex-acts button .ic { width: 17px; height: 17px; }
+
+/* Share card (3D) */
+.v-card3d-wrap { perspective: 900px; }
+.v-card3d { position: relative; aspect-ratio: 4 / 5; border-radius: 26px; overflow: hidden; color: #fff; touch-action: pan-y; user-select: none;
+  background: linear-gradient(145deg, var(--a), var(--b)); transform: rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d;
+  transition: transform .45s cubic-bezier(.2,.8,.2,1); box-shadow: 0 24px 50px -20px color-mix(in srgb, var(--b) 80%, transparent); will-change: transform; }
+.v-card3d:active { transition: transform .08s linear; }
+.v-card3d .glitter { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: .55;
+  background-image: radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 2px), radial-gradient(circle at 70% 60%, #fff 0 1px, transparent 2px), radial-gradient(circle at 40% 80%, #fff 0 1.2px, transparent 2px), radial-gradient(circle at 85% 20%, #fff 0 1px, transparent 2px);
+  background-size: 70px 70px, 90px 90px, 110px 110px, 60px 60px; background-position: var(--mx) var(--my), calc(100% - var(--mx)) var(--my), var(--my) var(--mx), var(--mx) calc(100% - var(--my));
+  -webkit-mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0, transparent 70%); mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0, transparent 70%); animation: v-twinkle 2.4s ease-in-out infinite alternate; }
+@keyframes v-twinkle { from { opacity: .35; } to { opacity: .75; } }
+.v-card3d .shine { position: absolute; inset: -20%; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.35) 48%, rgba(255,215,140,.25) 52%, transparent 65%);
+  transform: translateX(calc((var(--mx) - 50%) * 1.4)); mix-blend-mode: overlay; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+.v-card3d .in { position: relative; height: 100%; display: flex; flex-direction: column; padding: 22px; transform: translateZ(30px); }
+.v-card3d .hd { display: flex; gap: 12px; align-items: center; }
+.v-card3d .hd .ico { width: 38px; height: 38px; flex: none; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; padding: 7px; border-radius: 12px; background: rgba(255,255,255,.18); }
+.v-card3d .hd b { display: block; font: 700 18px/1.2 var(--font-d); }
+.v-card3d .hd span { font-size: 12.5px; font-weight: 700; opacity: .8; }
+.v-card3d .mid { flex: 1; display: flex; align-items: center; gap: 18px; }
+.v-card3d .rings { width: 46%; flex: none; }
+.v-card3d .rings circle { fill: none; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 60px 60px; }
+.v-card3d .rings .tr { stroke: rgba(255,255,255,.2); }
+.v-card3d .rings .pr { stroke: #fff; }
+.v-card3d .rings .pr2 { stroke: #FFE08A; }
+.v-card3d .rings text { fill: #fff; font: 800 22px var(--font-d); }
+.v-card3d .nums b { display: block; font: 800 42px/1 var(--font-d); letter-spacing: -.02em; }
+.v-card3d .nums span { display: block; font-size: 14px; font-weight: 700; opacity: .85; margin-top: 4px; }
+.v-card3d .nums em { display: inline-block; font-style: normal; font-size: 13px; font-weight: 800; margin-top: 10px; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.2); }
+.v-card3d .nums small { display: block; font-size: 12.5px; font-weight: 700; opacity: .8; margin-top: 8px; }
+.v-card3d .q { margin: 0 0 14px; font: italic 700 21px/1.3 var(--font-d); }
+.v-card3d .ft { border-top: 1px solid rgba(255,255,255,.25); padding-top: 12px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.v-card3d .ft b { font-size: 14px; } .v-card3d .ft span { font-size: 11px; font-weight: 700; opacity: .75; }
+@media (prefers-reduced-motion: reduce) { .v-card3d, .v-card3d .shine { transition: none; } .v-card3d .glitter { animation: none; } }
+
+/* Feed */
+.v-post { display: grid; gap: 10px; }
+.v-post-h { display: flex; align-items: center; gap: 10px; }
+.v-post-h .grow { min-width: 0; }
+.v-post-h b { display: block; font-size: 14.5px; }
+.v-post-h span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.v-post-a { display: flex; align-items: center; gap: 8px; }
+.v-cheer { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 99px; padding: 9px 14px; font-weight: 800; font-size: 14px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); transition: transform .2s var(--ease); }
+.v-cheer[aria-pressed="true"] { background: color-mix(in srgb, var(--sun) 16%, var(--surface)); color: var(--sun); }
+.v-cheer:active { transform: scale(.94); }
+.v-cheer .e { font-size: 18px; line-height: 1; display: inline-block; }
+.v-cheer[aria-pressed="true"] .e { animation: v-pop .4s var(--ease); }
+.v-share-cta { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--r-xl); border: 0; width: 100%; text-align: left; color: #fff; background: linear-gradient(135deg, var(--sun), #F5A524); box-shadow: 0 14px 30px -14px var(--sun); }
+.v-share-cta .v-bub { background: rgba(255,255,255,.22); color: #fff; }
+.v-share-cta b { display: block; font: 700 17px var(--font-d); }
+.v-share-cta span { font-size: 12.5px; font-weight: 700; opacity: .9; }
+.v-share-cta[disabled] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.v-share-cta[disabled] .v-bub { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.v-opts { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; padding: 2px 4px; }
+.v-opts::-webkit-scrollbar { display: none; }
+.v-opt { flex: none; border: 0; border-radius: 99px; padding: 9px 14px; font-weight: 800; font-size: 13px; background: var(--surface-2); color: var(--ink-2); }
+.v-opt[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+/* Ring cards (Home) */
+.v-rcards { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 calc(-1 * var(--gutter)); padding: 2px var(--gutter) 6px; scrollbar-width: none; }
+.v-rcards::-webkit-scrollbar { display: none; }
+.v-rcard { flex: 0 0 90%; scroll-snap-align: center; display: flex; align-items: center; gap: 16px; padding: 18px 16px; border-radius: var(--r-xl); border: 0; text-align: left; background: var(--tb); color: var(--ti); }
+.v-rcards.one .v-rcard { flex-basis: 100%; }
+.v-dual { position: relative; flex: none; }
+.v-dual svg { width: 100%; height: 100%; display: block; }
+.v-dual .c { position: absolute; inset: 0; display: grid; place-items: center; }
+.v-dual .c b { font: 700 24px var(--font-d); letter-spacing: -.02em; }
+.v-rcard .info { flex: 1; min-width: 0; display: grid; gap: 10px; }
+.v-rcard .t { font: 700 16px/1.25 var(--font-d); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.v-rcard .row { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; font-weight: 700; }
+.v-rcard .row i { width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; flex: none; }
+.v-rcard .row i.o { background: var(--tc); } .v-rcard .row i.t2 { background: var(--ok); }
+.v-rcard .row b { font: 700 17px var(--font-d); }
+.v-rcard .row small { display: block; font-size: 11.5px; font-weight: 700; opacity: .7; margin-top: 1px; }
+.v-dots { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.v-dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--line-strong); transition: width .25s var(--ease), background .25s; }
+.v-dots i.on { width: 18px; background: var(--ink); }

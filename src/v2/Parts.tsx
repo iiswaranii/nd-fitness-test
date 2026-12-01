@@ -226,6 +226,8 @@ export function FunFacts({ c, p }: { c: Challenge; p: Progress }) {
 
 /** The whole challenge at a glance: totals only, never one person's details. */
 export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }) {
+  // Members see how many are taking part and how far everyone has got. Admins also see who, where and when.
+  const { isAdmin } = useStore();
   const [ps, setPs] = useState<Participant[] | null>(null);
   const [ov, setOv] = useState<OverviewData | null>(null);
   const [err, setErr] = useState(false);
@@ -256,7 +258,8 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
     prog.forEach((x) => { buckets[x.done ? 4 : Math.min(3, Math.floor(x.pct / 25))]++; });
     const total = prog.reduce((s, x) => s + (c.category === 'activity' ? x.km : x.value), 0);
     const finished = prog.filter((x) => x.done).length;
-    return { days, daily, buckets, total, finished, todayN: days.length && days[days.length - 1] === today() ? daily[daily.length - 1] : 0 };
+    const avg = prog.length ? prog.reduce((t, x) => t + x.pct, 0) / prog.length : 0;
+    return { avg, days, daily, buckets, total, finished, todayN: days.length && days[days.length - 1] === today() ? daily[daily.length - 1] : 0 };
   }, [ps, c]);
 
   if (err || (slow && !ps)) return (
@@ -289,9 +292,11 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
           <span className="s">{finished ? `${finished.toLocaleString('en-IN')} finished the goal` : 'taking part'}</span>
         </div>
         <div className="v-tile" style={{ alignItems: 'center', justifyContent: 'center' }}>
-          <Donut pct={partToday} size={100} stroke={12}>
-            <b><Num value={partToday} />%</b><span>active today</span>
-          </Donut>
+          {isAdmin ? (
+            <Donut pct={partToday} size={100} stroke={12}><b><Num value={partToday} />%</b><span>active today</span></Donut>
+          ) : (
+            <Donut pct={stats.avg} size={100} stroke={12}><b><Num value={Math.round(stats.avg)} />%</b><span>average done</span></Donut>
+          )}
         </div>
         <div className="v-tile wide tone" style={{ minHeight: 0 }}>
           <span className="ic"><Icon name={c.category === 'activity' ? (c.sport ?? 'walk') : 'check'} /></span>
@@ -301,7 +306,7 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
         </div>
       </div>
 
-      {stats.days.length > 1 ? (
+      {isAdmin && stats.days.length > 1 ? (
         <div className="v-panel">
           <h3>Daily participation</h3>
           <p className="sub">Members who {c.category === 'activity' ? 'logged an activity' : 'met the goal'} each day</p>
@@ -311,14 +316,14 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
 
       <div className="v-panel">
         <h3>How far everyone is</h3>
-        <p className="sub">Number of members at each stage of the goal</p>
+        <p className="sub">How many members are at each stage of the goal</p>
         <Columns height={130} color="var(--tc)" rows={['0–25%', '25–50%', '50–75%', '75–99%', 'Done'].map((l, i) => ({ label: l, value: stages[i], title: `${l}: ${stages[i]}` }))} />
         <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: 4, fontFamily: 'var(--font-d)', fontWeight: 700 }}>
           {stages.map((b, i) => <span key={i} style={{ flex: 1, textAlign: 'center' }}>{b.toLocaleString('en-IN')}</span>)}
         </div>
       </div>
 
-      {g ? (
+      {isAdmin && g ? (
         <div className="v-panel">
           <h3>Men and women</h3>
           <p className="sub">Everyone who joined</p>
@@ -335,7 +340,7 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
         </div>
       ) : null}
 
-      {ages.length ? (
+      {isAdmin && ages.length ? (
         <div className="v-panel">
           <h3>Age groups</h3>
           <p className="sub">Members by age</p>
@@ -343,7 +348,7 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
         </div>
       ) : null}
 
-      {ov?.places?.length ? (
+      {isAdmin && ov?.places?.length ? (
         <div className="v-panel">
           <h3>Where everyone is</h3>
           <p className="sub">Top places</p>
@@ -351,7 +356,7 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
         </div>
       ) : null}
 
-      {!g && ov ? <p className="small muted" style={{ textAlign: 'center' }}>Men/women and age split show once 5 or more people join.</p> : null}
+      {isAdmin && !g && ov ? <p className="small muted" style={{ textAlign: 'center' }}>Men/women and age split show once 5 or more people join.</p> : null}
     </div>
   );
 }

@@ -1,8 +1,10 @@
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { dayMet, fmtAmount, fmtClock, habitByKey } from '../lib/habits';
 import { today } from '../lib/dates';
-import { totalDays } from '../lib/progress';
+import { dayOf, progress, totalDays, unitOf } from '../lib/progress';
+import { fmtNum } from '../lib/units';
 import type { Activity, Challenge, HabitLog } from '../lib/types';
 import { toneOf } from './palette';
 import { targetOf } from './quick';
@@ -80,6 +82,59 @@ export function TodayRings({ items }: { items: Challenge[] }) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** One card per challenge, swipe to see the next: outer ring = whole challenge, inner ring = today. */
+export function RingCards({ items }: { items: Challenge[] }) {
+  const nav = useNavigate();
+  const { logs, activities, allActivities } = useStore();
+  const [i, setI] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  const onScroll = () => {
+    const el = ref.current; if (!el || !el.firstElementChild) return;
+    const w = (el.firstElementChild as HTMLElement).offsetWidth + 12;
+    setI(Math.max(0, Math.min(items.length - 1, Math.round(el.scrollLeft / w))));
+  };
+  return (
+    <section className="v-rise">
+      <div className={`v-rcards${items.length === 1 ? ' one' : ''}`} ref={ref} onScroll={onScroll}>
+        {items.map((c) => {
+          const p = progress(c, allActivities, logs);
+          const td = todayPct(c, logs, activities);
+          return (
+            <button key={c.id} className={`v-rcard t-${toneOf(c)}`} onClick={() => nav(`/c/${c.id}`)} aria-label={`${c.title}: ${Math.floor(p.pct)}% done, today ${Math.round(td)}%. Open`}>
+              <DualRing total={p.pct} today={td} />
+              <span className="info">
+                <span className="t">{c.title}</span>
+                <span className="row"><i className="o" /><span><b><Num value={p.value} decimals={p.value % 1 ? 1 : 0} /></b> / {fmtNum(c.target)} {unitOf(c)}<small>{p.done ? 'Goal complete!' : `Day ${dayOf(c)} of ${totalDays(c)}`}</small></span></span>
+                <span className="row"><i className="t2" /><span><b>{td >= 100 ? 'Done ✓' : `${Math.round(td)}%`}</b> today<small>{todayText(c, logs, activities)}</small></span></span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {items.length > 1 ? <div className="v-dots" aria-hidden="true">{items.map((_, k) => <i key={k} className={k === i ? 'on' : ''} />)}</div> : null}
+    </section>
+  );
+}
+
+function DualRing({ total, today: td }: { total: number; today: number }) {
+  const [ref, seen] = useInView<HTMLDivElement>();
+  const S = 132, w1 = 15, w2 = 12, r1 = S / 2 - w1 / 2, r2 = r1 - w1 / 2 - 5 - w2 / 2;
+  const L1 = 2 * Math.PI * r1, L2 = 2 * Math.PI * r2;
+  return (
+    <div ref={ref} className="v-dual" style={{ width: S, height: S }}>
+      <svg viewBox={`0 0 ${S} ${S}`} aria-hidden="true">
+        <circle cx={S / 2} cy={S / 2} r={r1} fill="none" stroke="var(--tw)" strokeWidth={w1} />
+        <circle cx={S / 2} cy={S / 2} r={r1} fill="none" stroke="var(--tc)" strokeWidth={w1} strokeLinecap="round" strokeDasharray={L1}
+          strokeDashoffset={seen ? L1 * (1 - Math.max(.5, total) / 100) : L1} transform={`rotate(-90 ${S / 2} ${S / 2})`} style={{ transition: 'stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)', opacity: total ? 1 : 0 }} />
+        <circle cx={S / 2} cy={S / 2} r={r2} fill="none" stroke="var(--tw)" strokeWidth={w2} />
+        <circle cx={S / 2} cy={S / 2} r={r2} fill="none" stroke="var(--ok)" strokeWidth={w2} strokeLinecap="round" strokeDasharray={L2}
+          strokeDashoffset={seen ? L2 * (1 - Math.max(.5, td) / 100) : L2} transform={`rotate(-90 ${S / 2} ${S / 2})`} style={{ transition: 'stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1) .15s', opacity: td ? 1 : 0 }} />
+      </svg>
+      <div className="c"><b><Num value={Math.floor(total)} />%</b></div>
     </div>
   );
 }
