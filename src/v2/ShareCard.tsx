@@ -74,11 +74,12 @@ function panelsSvg(c: CardData, name: string, city: string | null, quote: number
         <rect x="88" y="${y + 5}" width="380" height="7" rx="3.5" fill="rgba(0,0,0,.1)"/><rect x="88" y="${y + 5}" width="${3.8 * Math.max(2, m.pct)}" height="7" rx="3.5" fill="${ma}"/>
         <text x="574" y="${y + 8}" text-anchor="end" font-size="20" font-weight="800" fill="#1A1410">${Math.floor(m.pct)}%</text>`;
     }).join('')
-    : movesOf(c).map((m, i) => {
-      const y = 604 + i * 48;
-      return `<circle cx="62" cy="${y}" r="16" fill="${a}"/>${icon(m.icon, 62, y, 19)}
-        <text x="90" y="${y + 8}" font-size="22" font-weight="800" fill="#1A1410">${esc(m.name)}</text>
-        <text x="574" y="${y + 9}" text-anchor="end" font-size="26" font-weight="800" fill="#1A1410">${esc(m.value)}</text>`;
+    : movesOf(c).map((m, i, all) => {
+      const n = all.length, tw = (550 - (n - 1) * 11) / n, x0 = 40 + i * (tw + 11), cx = x0 + tw / 2;
+      return `<rect x="${x0}" y="650" width="${tw}" height="88" rx="16" fill="${mix(a, .82)}"/>
+        <circle cx="${x0 + 22}" cy="672" r="12" fill="${a}"/>${icon(m.icon, x0 + 22, 672, 15)}
+        <text x="${x0 + 40}" y="677" font-size="13" font-weight="800" fill="${b}">${esc(m.name.toUpperCase())}</text>
+        <text x="${cx}" y="722" text-anchor="middle" font-size="30" font-weight="900" fill="#1A1410">${esc(m.value)}</text>`;
     }).join('');
   return `<g transform="${L(.35)}">
       <rect x="24" y="24" width="${W - 48}" height="74" rx="18" fill="rgba(255,255,255,.82)"/>
@@ -88,19 +89,19 @@ function panelsSvg(c: CardData, name: string, city: string | null, quote: number
       <circle cx="568" cy="61" r="21" fill="${a}" stroke="#fff" stroke-width="3"/>${icon(c.icon, 568, 61, 24)}
     </g>
     <g transform="${L(.2)}">
-      <rect x="24" y="${c.multi ? 520 : 528}" width="${W - 48}" height="${c.multi ? 330 : 322}" rx="22" fill="rgba(255,255,255,.86)"/>
-      <rect x="44" y="${c.multi ? 538 : 546}" width="${W - 88}" height="30" rx="15" fill="${mix(a, .55)}"/>
-      <text x="${W / 2}" y="${c.multi ? 558 : 566}" text-anchor="middle" font-size="14" font-weight="700" font-style="italic" fill="#1A1410">${esc(c.multi ? 'My challenges today' : c.title)}${city ? ` · ${esc(city)}` : ''}${c.multi ? '' : ` · of ${fmt(c.target)} ${esc(c.unit)}`}</text>
+      <rect x="24" y="${c.multi ? 520 : 604}" width="${W - 48}" height="${c.multi ? 330 : 246}" rx="22" fill="rgba(255,255,255,.9)"/>
+      <rect x="44" y="${c.multi ? 538 : 616}" width="${W - 88}" height="26" rx="13" fill="${mix(a, .55)}"/>
+      <text x="${W / 2}" y="${c.multi ? 558 : 634}" text-anchor="middle" font-size="14" font-weight="700" font-style="italic" fill="#1A1410">${esc(c.multi ? 'My challenges today' : c.title)}${city ? ` · ${esc(city)}` : ''}${c.multi ? '' : ` · of ${fmt(c.target)} ${esc(c.unit)}`}</text>
       ${rows}
-      <text x="${W / 2}" y="${c.multi ? 788 : 768}" text-anchor="middle" font-size="19" font-weight="700" font-style="italic" fill="#3A2A20">“${esc(QUOTES[quote] ?? QUOTES[0])}”</text>
-      ${c.multi ? '' : `<rect x="40" y="790" width="${W - 80}" height="44" rx="22" fill="${BRAND}"/>
-      <text x="92" y="818" font-size="17" font-weight="800" fill="#fff">Namdhari Fitness Connect</text>
-      <text x="${W - 56}" y="818" text-anchor="end" font-size="13" font-weight="800" fill="rgba(255,255,255,.85)">No. ${pad3(Math.min(c.day, c.days))}/${pad3(c.days)}</text>`}
+      <text x="${W / 2}" y="${c.multi ? 788 : 762}" text-anchor="middle" font-size="19" font-weight="700" font-style="italic" fill="#3A2A20">“${esc(QUOTES[quote] ?? QUOTES[0])}”</text>
+      ${c.multi ? '' : `<rect x="40" y="780" width="${W - 80}" height="54" rx="27" fill="${BRAND}"/>
+      <text x="100" y="814" font-size="21" font-weight="800" fill="#fff">Namdhari Fitness Connect</text>
+      <text x="${W - 58}" y="813" text-anchor="end" font-size="13" font-weight="800" fill="rgba(255,255,255,.85)">No. ${pad3(Math.min(c.day, c.days))}/${pad3(c.days)}</text>`}
     </g>`;
 }
 // The multi card puts the brand strip at the very bottom.
 const LOGO = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(appIcon);
-const logoTag = (c: CardData, o: { x: number; y: number }) => `<g transform="translate(${o.x * .2} ${o.y * .2})"><image href="${LOGO}" x="50" y="${c.multi ? 808 : 795}" width="32" height="32"/></g>`;
+const logoTag = (c: CardData, o: { x: number; y: number }) => `<g transform="translate(${o.x * .2} ${o.y * .2})"><image href="${LOGO}" x="${c.multi ? 50 : 46}" y="${c.multi ? 808 : 785}" width="${c.multi ? 32 : 44}" height="${c.multi ? 32 : 44}"/></g>`;
 const multiBrand = (c: CardData) => (c.multi ? `<rect x="40" y="804" width="${W - 80}" height="40" rx="20" fill="${BRAND}"/><text x="92" y="830" font-size="16" font-weight="800" fill="#fff">Namdhari Fitness Connect</text>` : '');
 
 const loadImg = (src: string, cors = false) => new Promise<HTMLImageElement>((res, rej) => {
@@ -129,8 +130,8 @@ export async function shareCardImage(c: CardData, name: string, city: string | n
     ctx.restore();
   }
   ctx.drawImage(await loadImg(svgUrl(panelsSvg(c, name, city, quote) + multiBrand(c), W, H)), X, Y, W * S, H * S);
-  const ly = c.multi ? 808 : 795;
-  ctx.drawImage(await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(appIcon)), X + 50 * S, Y + ly * S, 32 * S, 32 * S);
+  const [lx, ly, ls] = c.multi ? [50, 808, 32] : [46, 785, 44];
+  ctx.drawImage(await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(appIcon)), X + lx * S, Y + ly * S, ls * S, ls * S);
   const blob: Blob = await new Promise((r) => cv.toBlob((b) => r(b!), 'image/png'));
   const file = new File([blob], `${(c.multi ? 'my-challenges' : c.title).replace(/[^\w]+/g, '-').toLowerCase()}-card.png`, { type: 'image/png' });
   const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
@@ -144,6 +145,81 @@ export async function shareCardImage(c: CardData, name: string, city: string | n
 let gyroOn = false;
 const HINT = 'ndf-card-hint-seen';
 const needsGyroPermission = () => typeof (globalThis.DeviceOrientationEvent as unknown as { requestPermission?: unknown })?.requestPermission === 'function';
+const gyroListeners = new Set<() => void>();
+/**
+ * Motion is on by default. Android and most phones just work. iPhones only allow it after the person taps
+ * something once, so the first tap anywhere on the page asks (one time), and every card starts moving.
+ */
+export function enableMotion() {
+  if (gyroOn || !needsGyroPermission()) { gyroOn = true; return; }
+  const ask = async () => {
+    document.removeEventListener('touchend', ask, true); document.removeEventListener('click', ask, true);
+    try {
+      const r = await (DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }).requestPermission();
+      if (r === 'granted') { gyroOn = true; gyroListeners.forEach((f) => f()); }
+    } catch { /* touch only */ }
+  };
+  document.addEventListener('touchend', ask, true); document.addEventListener('click', ask, true);
+}
+
+/**
+ * Glitter: flakes of different sizes at three depths. Deeper flakes slide less as the card tilts (parallax),
+ * and each flake flashes a rainbow colour only when the light catches its angle, like real holo glitter.
+ */
+function Glitter({ tilt, seed }: { tilt: React.MutableRefObject<{ x: number; y: number }>; seed: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current; if (!cv) return;
+    const c2 = cv.getContext('2d'); if (!c2) return;
+    const ctx: CanvasRenderingContext2D = c2;
+    let r = seed || 7; const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const flakes = Array.from({ length: 170 }, () => {
+      const big = rnd() < .16;
+      return { x: rnd(), y: rnd(), s: big ? 2.6 + rnd() * 3 : .7 + rnd() * 1.4, d: [.35, .7, 1.1][Math.floor(rnd() * 3)], a: rnd() * Math.PI * 2, h: rnd() * 360, big };
+    });
+    let raf = 0, seen = true, w = 0, h = 0, dpr = 1, last = '';
+    const size = () => { dpr = Math.min(2, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; last = ''; };
+    size();
+    const ro = new ResizeObserver(size); ro.observe(cv);
+    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) loop(); }, { threshold: 0 });
+    io.observe(cv);
+    const star = (x: number, y: number, s: number) => {
+      ctx.beginPath();
+      ctx.moveTo(x, y - s * 2.4); ctx.quadraticCurveTo(x + s * .35, y - s * .35, x + s * 2.4, y); ctx.quadraticCurveTo(x + s * .35, y + s * .35, x, y + s * 2.4);
+      ctx.quadraticCurveTo(x - s * .35, y + s * .35, x - s * 2.4, y); ctx.quadraticCurveTo(x - s * .35, y - s * .35, x, y - s * 2.4); ctx.fill();
+    };
+    function loop() {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (!seen) return;
+        const { x: tx, y: ty } = tilt.current;
+        const key = `${tx.toFixed(2)},${ty.toFixed(2)},${w}`;
+        if (key !== last) {
+          last = key;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, w, h);
+          const phase = (ty * .11 + tx * .085) * Math.PI; // where the light is
+          for (const f of flakes) {
+            const px = f.x * w + ty * f.d * 1.1, py = f.y * h - tx * f.d * 1.1;
+            const lit = Math.pow(Math.max(0, Math.cos(f.a - phase)), f.big ? 6 : 10);
+            const a = .22 + lit * .78;
+            const hue = (f.h + phase * 120 + f.a * 40) % 360;
+            ctx.fillStyle = `hsla(${hue}, 100%, ${70 + lit * 25}%, ${a})`;
+            if (f.big) {
+              if (lit > .25) { ctx.shadowColor = `hsla(${hue}, 100%, 70%, ${lit})`; ctx.shadowBlur = 12 * lit; }
+              star(px, py, f.s * (.6 + lit * .7));
+              ctx.shadowBlur = 0;
+            } else { ctx.beginPath(); ctx.arc(px, py, f.s * (.7 + lit * .6), 0, Math.PI * 2); ctx.fill(); }
+          }
+        }
+        loop();
+      });
+    }
+    loop();
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
+  }, [seed, tilt]);
+  return <canvas ref={ref} className="glitter" aria-hidden="true" />;
+}
 
 export function Card3D({ c, name, city, quote, live = true, hint = false }: { c: CardData; name: string; city: string | null; quote: number; live?: boolean; hint?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -151,6 +227,9 @@ export function Card3D({ c, name, city, quote, live = true, hint = false }: { c:
   const drag = useRef(false);
   const [showHint, setShowHint] = useState(() => { try { return hint && !localStorage.getItem(HINT); } catch { return hint; } });
   const [gyro, setGyro] = useState(gyroOn || !needsGyroPermission());
+  const tiltRef = useRef({ x: 0, y: 0 });
+  tiltRef.current = { x: t.x, y: t.y };
+  useEffect(() => { enableMotion(); const f = () => setGyro(true); gyroListeners.add(f); return () => { gyroListeners.delete(f); }; }, []);
 
   useEffect(() => {
     if (!live || !gyro) return;
@@ -162,7 +241,7 @@ export function Card3D({ c, name, city, quote, live = true, hint = false }: { c:
       if (!seen || drag.current || e.beta === null || e.gamma === null) return;
       base ??= { b: e.beta, g: e.gamma };
       base = { b: base.b * .97 + e.beta * .03, g: base.g * .97 + e.gamma * .03 };
-      setT({ x: Math.max(-16, Math.min(16, (e.beta - base.b) * -.9)), y: Math.max(-18, Math.min(18, (e.gamma - base.g) * .9)), on: true });
+      setT({ x: Math.max(-24, Math.min(24, (e.beta - base.b) * -1.6)), y: Math.max(-24, Math.min(24, (e.gamma - base.g) * 1.6)), on: true });
     };
     window.addEventListener('deviceorientation', on);
     return () => { window.removeEventListener('deviceorientation', on); io.disconnect(); };
@@ -175,7 +254,7 @@ export function Card3D({ c, name, city, quote, live = true, hint = false }: { c:
   };
   const move = (x: number, y: number) => {
     const r = ref.current!.getBoundingClientRect();
-    setT({ x: ((y - r.top) / r.height - .5) * -24, y: ((x - r.left) / r.width - .5) * 28, on: true });
+    setT({ x: ((y - r.top) / r.height - .5) * -36, y: ((x - r.left) / r.width - .5) * 40, on: true });
   };
   const o = { x: t.y * .9, y: -t.x * .9 }; // layer offsets in card units
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -185,7 +264,7 @@ export function Card3D({ c, name, city, quote, live = true, hint = false }: { c:
     <div className="v-tcg-wrap">
       <div ref={ref} className={`v-holo${t.on ? ' on' : ''}${showHint ? ' wobble' : ''}`} role="img"
         aria-label={`${name}'s card: ${c.multi ? `${c.multi.length} challenges` : c.title}, ${Math.floor(c.pct)}% done. “${QUOTES[quote]}”`}
-        style={{ ['--rx' as string]: `${t.x}deg`, ['--ry' as string]: `${t.y}deg`, ['--mx' as string]: `${50 + t.y * 2.6}%`, ['--my' as string]: `${50 - t.x * 2.6}%`, ['--hyp' as string]: `${Math.min(1, Math.hypot(t.x, t.y) / 14)}` }}
+        style={{ ['--rx' as string]: `${t.x}deg`, ['--ry' as string]: `${t.y}deg`, ['--mx' as string]: `${50 + t.y * 2.4}%`, ['--my' as string]: `${50 - t.x * 2.4}%`, ['--hyp' as string]: `${Math.min(1, Math.hypot(t.x, t.y) / 16)}` }}
         onPointerDown={(e) => { used(); askGyro(); drag.current = true; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); move(e.clientX, e.clientY); }}
         onPointerMove={(e) => { if (drag.current || e.pointerType === 'mouse') move(e.clientX, e.clientY); }}
         onPointerUp={() => { drag.current = false; setT({ x: 0, y: 0, on: false }); }}
@@ -194,14 +273,14 @@ export function Card3D({ c, name, city, quote, live = true, hint = false }: { c:
         <svg viewBox={`0 0 ${W} ${H}`} className="layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: base }} />
         {c.photo ? <div className="photo" style={{ backgroundImage: `url("${c.photo}")`, transform: `translate(${o.x * -.3}px, ${o.y * -.3}px) scale(1.04)` }} /> : null}
         <div className="foil" aria-hidden="true" />
-        <div className="stars" aria-hidden="true" />
+        <Glitter tilt={tiltRef} seed={uid.length * 97 + c.title.length * 31} />
         <svg viewBox={`0 0 ${W} ${H}`} className="layer front" aria-hidden="true" dangerouslySetInnerHTML={{ __html: panels }} />
+        <div className="sheen" aria-hidden="true" />
+        <div className="gloss" aria-hidden="true" />
         <div className="glare" aria-hidden="true" />
       </div>
       {showHint ? (
-        <div className="v-tcg-hint" aria-hidden="true"><span className="hand">👆</span>{needsGyroPermission() && !gyro ? 'Tap the card, then tilt your phone' : 'Drag the card or tilt your phone'}</div>
-      ) : needsGyroPermission() && !gyro && live ? (
-        <button className="v-tcg-hint" onClick={askGyro}>✨ Turn on tilt</button>
+        <div className="v-tcg-hint" aria-hidden="true"><span className="hand">👆</span>Tilt your phone or drag the card</div>
       ) : null}
     </div>
   );

@@ -44,6 +44,9 @@ const local = (): Post[] => { try { return JSON.parse(localStorage.getItem(LOCAL
 const saveLocal = (p: Post[]) => { try { localStorage.setItem(LOCAL, JSON.stringify(p.slice(0, 200))); } catch { /* ignore */ } };
 const sixMonths = () => Date.now() - 180 * 864e5;
 
+/** Example photos (made-up pictures) on some sample posts, to show how a card looks with a photo. */
+const PHOTOS: Record<number, string> = { 1: 'sunrise-walk.jpg', 3: 'lake-ride.jpg', 6: 'morning-water.jpg' };
+
 /** Made-up posts so the feed has life while trying the sample challenges. */
 function samplePosts(): Post[] {
   const names = ['Harjit', 'Simran', 'Gurpreet', 'Navneet', 'Jaswant', 'Manpreet', 'Baljit', 'Kuldeep'];
@@ -52,7 +55,7 @@ function samplePosts(): Post[] {
     ['21 Day Hydration', 'aqua', 'drop', 13, 21, 12, 21, 'days', false],
     ['100 km in November', 'lime', 'walk', 13, 30, 72.4, 100, 'km', false],
     ['Amrit Vela Challenge', 'lavender', 'moon', 13, 21, 11, 21, 'days', false],
-    ['Diwali 50 km Walk', 'lime', 'walk', 14, 14, 54.2, 50, 'km', true],
+    ['Ride 150 km in 14 days', 'sky', 'ride', 14, 14, 162.5, 150, 'km', true],
     ['No Junk Food Month', 'sun', 'leaf', 6, 30, 6, 30, 'days', false],
     ['October Steps', 'peach', 'pulse', 21, 21, 21, 21, 'days', true],
     ['21 Day Hydration', 'aqua', 'drop', 12, 21, 10, 21, 'days', false],
@@ -61,7 +64,8 @@ function samplePosts(): Post[] {
   return cards.map(([title, tone, icon, day, days, value, target, unit, done], i) => ({
     id: `sample-post-${i}`, user_id: `sample-u${i}`, name: names[i], city: cities[i], challenge_id: null, day: today(),
     kind: done ? 'finished' : 'progress', quote: (i * 3) % QUOTES.length,
-    card: { title, tone, icon, day, days, value, target, unit, pct: Math.min(100, (value / target) * 100), today: done ? 100 : [100, 80, 100, 0, 100, 100, 60, 45][i], streak: [5, 0, 9, 0, 6, 21, 3, 0][i], done },
+    card: { title, tone, icon, day, days, value, target, unit, pct: Math.min(100, (value / target) * 100), today: done ? 100 : [100, 80, 100, 0, 100, 100, 60, 45][i], streak: [5, 0, 9, 0, 6, 21, 3, 0][i], done,
+      ...(PHOTOS[i] ? { photo: `${import.meta.env.BASE_URL}samples/${PHOTOS[i]}` } : {}) },
     created_at: new Date(Date.now() - (i * 2 + 1) * 3600e3).toISOString(), cheers: [24, 18, 41, 63, 9, 88, 12, 7][i], cheered: false, mine: false,
   }));
 }
