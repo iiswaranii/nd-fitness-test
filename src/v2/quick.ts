@@ -2,7 +2,7 @@ import type { Challenge, HabitLog } from '../lib/types';
 import { dayMet, habitByKey, type Habit } from '../lib/habits';
 
 /** How many days back a member may still fill in or change (the server allows the same). */
-export const EDIT_DAYS = 4; // becomes 7 once the 2026-12-01 database update is applied
+export const EDIT_DAYS = 7; // the Log tab's window (the challenge page can change any day)
 
 export type DayState = 'yes' | 'no' | null;
 

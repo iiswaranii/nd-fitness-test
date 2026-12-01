@@ -14,7 +14,8 @@ import { AddLinkSheet } from '../components/AddLinkSheet';
 import { ManualActivitySheet } from '../components/ManualActivitySheet';
 import { toneOf } from '../v2/palette';
 import { Milestones, PaceChart } from '../v2/Journey';
-import { DayEditor, FunFacts, MyHero, MyStats, Overview, QuoteBanner, Segmented } from '../v2/Parts';
+import { FunFacts, Overview, QuoteBanner, Segmented } from '../v2/Parts';
+import { DayLog, StatsRow, Summary } from '../v2/Coach';
 import { enablePush, pushState } from '../lib/push';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
@@ -79,7 +80,7 @@ export default function ChallengeDetail() {
 
         {st === 'finished' ? <FinishedSummary c={c} p={p} /> : null}
 
-        <QuoteBanner c={c} />
+        {p && c.joined ? <Summary c={c} p={p} /> : <QuoteBanner c={c} />}
 
         {st === 'finished' ? null : started ? (
           <Segmented value={tab} onChange={setTab} options={[{ id: 'me', label: c.joined ? 'Me' : 'About' }, { id: 'all', label: 'Everyone' }]} />
@@ -93,7 +94,8 @@ export default function ChallengeDetail() {
         ) : null}
 
         {tab === 'me' || !started || st === 'finished' ? <>
-        {st !== 'finished' && p ? <MyHero c={c} p={p} /> : null}
+        {st !== 'finished' && p ? <StatsRow c={c} p={p} /> : null}
+        {st !== 'finished' && p ? <PaceChart c={c} p={p} /> : null}
 
         {c.joined && c.category === 'activity' && st === 'active' ? (
           <div className="add-row">
@@ -102,12 +104,9 @@ export default function ChallengeDetail() {
           </div>
         ) : null}
 
-        {c.joined && c.category === 'habit' && h && st === 'active' ? <DayEditor c={c} /> : null}
+        {c.joined && c.category === 'habit' && h && st === 'active' ? <DayLog c={c} /> : null}
 
-        {st !== 'finished' && p ? <PaceChart c={c} p={p} /> : null}
         {st !== 'finished' && p ? <Milestones c={c} p={p} /> : null}
-        {st !== 'finished' && p ? <FunFacts c={c} p={p} /> : null}
-        {st !== 'finished' && p && (c.category === 'activity' || h) ? <MyStats c={c} p={p} /> : null}
 
         {c.joined && c.category === 'activity' && st === 'active' ? (
           <section className="card stack tight">
@@ -140,6 +139,8 @@ export default function ChallengeDetail() {
             </div>
           </section>
         ) : null}
+
+        {st !== 'finished' && p ? <FunFacts c={c} p={p} /> : null}
 
         {st !== 'finished' ? <div className="kv">
           <div className="wide"><div className="k">Goal</div><div className="v">{goalText(c)}</div></div>

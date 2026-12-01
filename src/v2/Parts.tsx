@@ -229,12 +229,16 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
   const [ps, setPs] = useState<Participant[] | null>(null);
   const [ov, setOv] = useState<OverviewData | null>(null);
   const [err, setErr] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let alive = true;
-    data.board(c.id).then((r) => alive && setPs(r)).catch(() => alive && setErr(true));
+    setErr(false); setSlow(false);
+    const t = setTimeout(() => alive && setSlow(true), 8000);
     data.overview(c.id).then((r) => alive && setOv(r)).catch(() => {});
-    return () => { alive = false; };
-  }, [c.id, refreshKey]);
+    data.board(c.id).then((r) => alive && setPs(r)).catch(() => alive && setErr(true)).finally(() => clearTimeout(t));
+    return () => { alive = false; clearTimeout(t); };
+  }, [c.id, refreshKey, tries]);
 
   const stats = useMemo(() => {
     if (!ps) return null;
@@ -255,8 +259,14 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
     return { days, daily, buckets, total, finished, todayN: days.length && days[days.length - 1] === today() ? daily[daily.length - 1] : 0 };
   }, [ps, c]);
 
-  if (err) return null;
-  if (!ps || !stats) return <div className="v-panel" aria-busy="true"><p className="sub" style={{ margin: 0 }}>Loading everyone’s progress…</p></div>;
+  if (err || (slow && !ps)) return (
+    <div className="v-panel">
+      <h3>{err ? 'Couldn’t load everyone’s progress' : 'This is taking a while…'}</h3>
+      <p className="sub">{err ? 'Check your connection and try again.' : 'Lots of members in this challenge. You can wait, or try again.'}</p>
+      <button className="v-chip" style={{ border: 0 }} onClick={() => { setPs(null); setTries((n) => n + 1); }}><Icon name="sync" />Try again</button>
+    </div>
+  );
+  if (!ps || !stats) return <div className="v-panel v-skel" aria-busy="true"><span /><span /><span /><p className="sub" style={{ margin: 0 }}>Loading everyone’s progress…</p></div>;
   const n = ov?.members ?? ps.length;
   // The database counts everyone when it can; otherwise the leaderboard sample is scaled up to all members.
   const k = ps.length ? n / ps.length : 1;

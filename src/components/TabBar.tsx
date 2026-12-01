@@ -2,13 +2,14 @@ import { NavLink } from 'react-router-dom';
 import { Icon } from './Icon';
 import { useStore } from '../lib/store';
 
-/** Five places: Today · Results · (big) Challenges · Log · Profile. Admin tools open from Profile. */
+/** Switching tabs replaces the page instead of adding to history, so Back never walks through old tabs.
+ * Five places: Today · Results · (big) Challenges · Log · Profile. Admin tools open from Profile. */
 export function TabBar() {
   const { newIds } = useStore();
   // Red count = new challenges the member hasn't looked at yet. Seeing them (or joining) clears it.
   const openCount = newIds.size;
   const tab = (to: string, label: string, icon: string, end = false) => (
-    <NavLink key={to} to={to} end={end} className="tab">
+    <NavLink key={to} to={to} end={end} replace className="tab">
       <span className="tab-pill" aria-hidden="true"><Icon name={icon} /></span>
       <span className="tab-l">{label}</span>
     </NavLink>
@@ -17,7 +18,7 @@ export function TabBar() {
     <nav className="tabbar v-tabbar" style={{ ['--n' as string]: 5 }} aria-label="Main">
       {tab('/', 'Today', 'home', true)}
       {tab('/results', 'Results', 'podium')}
-      <NavLink to="/challenges" className="tab v-center">
+      <NavLink to="/challenges" replace className="tab v-center">
         <span className="v-center-btn" aria-hidden="true"><Icon name="trophy" /></span>
         <span className="tab-l">Challenges</span>
         {openCount ? <span className="tab-badge" aria-label={`${openCount} new`}>{openCount}</span> : null}

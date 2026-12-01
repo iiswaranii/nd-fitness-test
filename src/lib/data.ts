@@ -266,6 +266,13 @@ const supabaseData: DataApi = {
       let { error } = await sb().from('habit_logs').upsert(ups);
       // Before the 2026-12-02 database update there is no "met" column: save without it.
       if (error && /\bmet\b/.test(error.message ?? '')) ({ error } = await sb().from('habit_logs').upsert(ups.map(({ met: _m, ...r }) => r)));
+      // Before the 2026-12-01 database update only the last 4 days can be changed: save those, then say so.
+      if (error && (error.code === '42501' || /row-level security/i.test(error.message ?? ''))) {
+        const from = addD(yearAgo(), 365 - 4);
+        const recent = ups.filter((r) => r.day > from).map(({ met: _m, ...r }) => r);
+        if (recent.length) await sb().from('habit_logs').upsert(recent);
+        throw new Error('OLD_DAYS_LOCKED');
+      }
       if (error) throw error;
     }
     for (const cid of [...new Set(dels.map((d) => d.challenge_id))]) {

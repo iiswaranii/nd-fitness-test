@@ -155,7 +155,15 @@ export function withSamples(api: DataApi): DataApi {
   };
   w.setReminder = async (id, v) => { if (!isSample(id)) return api.setReminder(id, v); const m = mine(); if (m.joined[id]) m.joined[id].reminder = v; save(m); };
   w.setMyDailyTarget = async (id, v) => { if (!isSample(id)) return api.setMyDailyTarget(id, v); const m = mine(); if (m.joined[id]) m.joined[id].target = v; save(m); };
-  w.board = (id) => (isSample(id) ? board(id) : api.board(id));
+  // The Everyone tab and the leaderboard both need the same list: fetch it once and share it for a minute.
+  const cache = new Map<string, { at: number; p: Promise<Participant[]> }>();
+  w.board = (id) => {
+    const hit = cache.get(id);
+    if (hit && Date.now() - hit.at < 60_000) return hit.p;
+    const p = (isSample(id) ? board(id) : api.board(id)).catch((e) => { cache.delete(id); throw e; });
+    cache.set(id, { at: Date.now(), p });
+    return p;
+  };
   w.participants = (id) => (isSample(id) ? board(id) : api.participants(id));
   w.overview = async (id): Promise<Overview | null> => {
     if (!isSample(id)) return api.overview(id);

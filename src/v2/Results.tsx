@@ -42,7 +42,7 @@ export default function Results() {
           </div>
         ) : null}
 
-        <TrophyRack />
+        {done.length ? <TrophyRack /> : null}
 
         {done.length ? (
           <section className="v-rise" style={{ animationDelay: '.1s' }}>
@@ -51,9 +51,7 @@ export default function Results() {
               {done.map((c) => <ResultRow key={c.id} c={c} p={ps.get(c.id)!} place={placings[c.id]} onOpen={() => nav(`/c/${c.id}`)} />)}
             </div>
           </section>
-        ) : !loading ? (
-          <EmptyState icon="trophy" title="Your results will live here" text="When a challenge you joined finishes, you’ll see how you did, your place and any trophy you won." />
-        ) : null}
+        ) : !loading ? <FirstResults onFind={() => nav('/challenges?tab=open')} onOpen={(id) => nav(`/c/${id}`)} /> : null}
       </div>
     </Page>
   );
@@ -70,5 +68,50 @@ function ResultRow({ c, p, place, onOpen }: { c: Challenge; p: ReturnType<typeof
       </span>
       <span className={`v-pill${p.done ? ' ok' : ''}`}>{p.done ? 'Goal ✓' : `${Math.round(p.pct)}%`}</span>
     </button>
+  );
+}
+
+/** Before the first finished challenge: what's coming, and what's on the way. */
+function FirstResults({ onFind, onOpen }: { onFind: () => void; onOpen: (id: string) => void }) {
+  const { challenges, allActivities, logs } = useStore();
+  const live = challenges.filter((c) => c.joined && status(c) === 'active');
+  return (
+    <div className="stack loose">
+      <div className="v-panel v-rise" style={{ textAlign: 'center' }}>
+        <div className="v-cups" aria-hidden="true">
+          {(['#C8CDD3', '#F5B92E', '#D99A6C'] as const).map((col, i) => (
+            <svg key={i} viewBox="0 0 48 56" className={i === 1 ? 'mid' : ''}><path d="M12 6h24v10a12 12 0 0 1-24 0zM12 10H5a7 7 0 0 0 9 8M36 10h7a7 7 0 0 1-9 8M24 28v10M15 46h18l-2-8H17z" fill="none" stroke={col} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" /></svg>
+          ))}
+        </div>
+        <h3 style={{ marginTop: 10 }}>Your trophy shelf is waiting</h3>
+        <p className="sub" style={{ margin: '4px auto 0', maxWidth: 300 }}>Finish a challenge to see your result here. Top 3 win a gold, silver or bronze trophy.</p>
+      </div>
+      {live.length ? (
+        <section className="v-rise" style={{ animationDelay: '.05s' }}>
+          <div className="v-sec-h"><h2>On the way</h2><span>Your first results</span></div>
+          <div className="v-past">
+            {live.map((c) => {
+              const p = progress(c, allActivities, logs);
+              const left = Math.max(0, Math.round((Date.parse(c.end_date) - Date.parse(today())) / 864e5));
+              return (
+                <button key={c.id} className={`t-${toneOf(c)}`} onClick={() => onOpen(c.id)}>
+                  <span className="v-bub"><Icon name={lookOf(c).icon} /></span>
+                  <span className="grow">
+                    <span className="t">{c.title}</span>
+                    <span className="s">{left ? `Result in ${left} ${left === 1 ? 'day' : 'days'}` : 'Result tomorrow'}</span>
+                    <span className="v-meter" style={{ display: 'block' }}><i style={{ width: `${p.pct}%` }} /></span>
+                  </span>
+                  <span className="v-pill live">{Math.floor(p.pct)}%</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : (
+        <EmptyState icon="trophy" title="Start your first challenge" text="Join one and your results and trophies will show up here.">
+          <button className="btn" style={{ width: 'auto' }} onClick={onFind}><Icon name="plus" />Find a challenge</button>
+        </EmptyState>
+      )}
+    </div>
   );
 }

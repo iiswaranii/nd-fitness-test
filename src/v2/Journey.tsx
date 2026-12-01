@@ -162,8 +162,8 @@ export function Milestones({ c, p }: { c: Challenge; p: Progress }) {
   ];
   const n = list.filter((x) => x.got).length;
   return (
-    <section>
-      <div className="v-sec-h"><h2>Milestones</h2><span>{n} of {list.length}</span></div>
+    <section className="v-miles-card v-rise">
+      <div className="v-sec-h" style={{ marginTop: 0 }}><h2>Milestones</h2><span>{n} of {list.length} unlocked</span></div>
       <div className="v-miles">
         {list.map((m, i) => (
           <div key={m.name} className={m.got ? 'got' : ''} style={{ animationDelay: `${i * 70}ms` }}>

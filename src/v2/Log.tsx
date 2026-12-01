@@ -16,7 +16,11 @@ import { status } from '../lib/progress';
 import { lookOf } from '../lib/look';
 import type { Challenge } from '../lib/types';
 import { toneOf } from './palette';
-import { EDIT_DAYS, quickable, tapValue, targetOf } from './quick';
+import { quickable, tapValue, targetOf } from './quick';
+import { canJoin } from '../lib/progress';
+import { fmtRange } from '../lib/dates';
+
+const LOG_DAYS = 5;
 
 type Cell = 'yes' | 'no' | null;
 
@@ -28,7 +32,7 @@ export default function Log() {
   const active = challenges.filter((c) => c.joined && status(c) === 'active');
   const habits = active.filter((c) => c.category === 'habit' && habitByKey(c.habit_key));
   const exercise = active.filter((c) => c.category === 'activity');
-  const days = useMemo(() => Array.from({ length: EDIT_DAYS }, (_, i) => addDays(today(), i - (EDIT_DAYS - 1))), []);
+  const days = useMemo(() => Array.from({ length: LOG_DAYS }, (_, i) => addDays(today(), i - (LOG_DAYS - 1))), []);
   const [draft, setDraft] = useState<Record<string, Cell>>({});
   const [busy, setBusy] = useState(false);
   const [addFor, setAddFor] = useState<Challenge | null>(null);
@@ -66,12 +70,25 @@ export default function Log() {
     <Page>
       <div className="stack loose">
         <div className="v-hello v-rise">
-          <div className="grow"><p className="sub">Fill in any of the last {EDIT_DAYS} days</p><p className="hi">Log</p></div>
+          <div className="grow"><p className="sub">Everything you’re doing, in one place</p><p className="hi">Log</p></div>
         </div>
+
+        {habits.length ? (() => {
+          const cells = habits.flatMap((c) => days.filter((d) => d >= c.start_date && d <= c.end_date).map((d) => cell(c, d)));
+          const yes = cells.filter((x) => x === 'yes').length, empty = cells.filter((x) => x === null).length;
+          return (
+            <div className="v-tile tone t-mint wide v-rise" style={{ minHeight: 0 }}>
+              <span className="k">Last {LOG_DAYS} days</span>
+              <span className="big" style={{ marginTop: 6 }}>{yes}<small>of {cells.length} check-ins done</small></span>
+              <span className="v-meter" style={{ display: 'block', marginTop: 10 }}><i style={{ width: `${cells.length ? (yes / cells.length) * 100 : 0}%` }} /></span>
+              <span className="s" style={{ marginTop: 8 }}>{empty ? `${empty} still empty. Tap them below to fill in.` : 'Nothing left to fill in. Brilliant!'}</span>
+            </div>
+          );
+        })() : null}
 
         {habits.length ? (
           <section className="v-panel v-rise" style={{ padding: 14 }}>
-            <div className="v-grid" style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${days.length}, 40px)` }}>
+            <div className="v-grid" style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${days.length}, 42px)` }}>
               <span />
               {days.map((d) => (
                 <span key={d} className={`v-grid-h${d === today() ? ' now' : ''}`}>
@@ -128,11 +145,28 @@ export default function Log() {
           </section>
         ) : null}
 
-        {!active.length && !loading ? (
-          <EmptyState icon="edit" title="Nothing to log yet" text="Join a challenge and you can fill in your days here.">
-            <Button style={{ width: 'auto' }} onClick={() => nav('/challenges?tab=open')}>Find a challenge</Button>
-          </EmptyState>
-        ) : null}
+        {!active.length && !loading ? (() => {
+          const open = challenges.filter((c) => !c.joined && canJoin(c)).slice(0, 4);
+          return (
+            <>
+              <EmptyState icon="edit" title="Your log starts with a challenge" text="Join one and you can tick off your days here: water, sleep, walks and more, all on one screen." />
+              {open.length ? (
+                <section>
+                  <div className="v-sec-h"><h2>Open to join</h2><span>Pick one to start</span></div>
+                  <div className="v-past">
+                    {open.map((c) => (
+                      <button key={c.id} className={`t-${toneOf(c)}`} onClick={() => nav(`/c/${c.id}`)}>
+                        <span className="v-bub"><Icon name={lookOf(c).icon} /></span>
+                        <span className="grow"><span className="t">{c.title}</span><span className="s">{fmtRange(c.start_date, c.end_date)} · {c.member_count.toLocaleString('en-IN')} joined</span></span>
+                        <span className="v-pill live">Join</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ) : <Button style={{ width: 'auto', alignSelf: 'center' }} onClick={() => nav('/challenges')}>See challenges</Button>}
+            </>
+          );
+        })() : null}
 
         {changed.length ? (
           <div className="v-save" role="status" style={{ ['--acc' as string]: 'var(--ok)' }}>

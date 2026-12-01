@@ -2,7 +2,8 @@
 -- 1) challenge_overview(cid): totals for the "Everyone" dashboard of a challenge. Only counts leave the
 --    database (never a name, birthday or gender of one person). Gender and age split are only given when
 --    at least 5 people have joined, so nobody can be picked out of a tiny group.
--- 2) Members may fill in or correct habit days up to 7 days back (was 4).
+-- 2) Members may fill in or correct any day of a challenge they joined, from its first day to today
+--    (was: only the last 4 days).
 
 create or replace function public.challenge_overview(cid uuid)
 returns jsonb
@@ -55,10 +56,10 @@ grant execute on function public.challenge_overview(uuid) to authenticated;
 drop policy if exists "logs: write own" on public.habit_logs;
 create policy "logs: write own" on public.habit_logs
   for all to authenticated
-  using (user_id = auth.uid() and day >= (now() at time zone 'Etc/GMT+12')::date - 7)
+  using (user_id = auth.uid())
   with check (
     user_id = auth.uid()
-    and day between (now() at time zone 'Etc/GMT+12')::date - 7 and (now() at time zone 'Etc/GMT-14')::date
+    and day <= (now() at time zone 'Etc/GMT-14')::date
     and exists (
       select 1 from public.challenge_members m join public.challenges c on c.id = m.challenge_id
        where m.challenge_id = habit_logs.challenge_id and m.user_id = auth.uid()
