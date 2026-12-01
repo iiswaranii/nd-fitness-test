@@ -99,9 +99,14 @@ Deno.serve(async (req) => {
       //  3. the public activity page's own data.
       type Official = { distanceM: number; seconds: number; elapsedS: number | null; startUtc: string | null; athleteId: string | null; steps: number | null };
       const official = async (): Promise<Official | null> => {
-        const f = await flyby();
-        if (f && f.elapsedS) return { distanceM: f.distanceM, seconds: f.elapsedS, elapsedS: f.elapsedS, startUtc: f.startUtc ? new Date(f.startUtc * 1000).toISOString().replace('.000Z', 'Z') : null, athleteId: f.athleteId ?? facts?.athleteId ?? null, steps: facts?.steps ?? null };
-        const e = await fetch(embedUrl(id!), { headers }).then((r) => (r.ok ? r.text() : null)).then((h) => (h ? parseEmbed(h, today) : null)).catch(() => null);
+        // Flyby and the embed card are read together: Flyby has the exact distance and owner, the embed card has
+        // the moving time that Strava shows as "Time" (Flyby only knows the elapsed time, which includes stops).
+        const [f, e] = await Promise.all([
+          flyby(),
+          fetch(embedUrl(id!), { headers }).then((r) => (r.ok ? r.text() : null)).then((h) => (h ? parseEmbed(h, today) : null)).catch(() => null),
+        ]);
+        const moving = e?.seconds ?? facts?.movingS ?? null;
+        if (f && f.elapsedS) return { distanceM: f.distanceM, seconds: moving && moving <= f.elapsedS ? moving : f.elapsedS, elapsedS: f.elapsedS, startUtc: f.startUtc ? new Date(f.startUtc * 1000).toISOString().replace('.000Z', 'Z') : null, athleteId: f.athleteId ?? e?.athleteId ?? facts?.athleteId ?? null, steps: facts?.steps ?? null };
         if (e && e.distanceM && e.seconds) return { distanceM: e.distanceM, seconds: e.seconds, elapsedS: null, startUtc: null, athleteId: e.athleteId ?? f?.athleteId ?? facts?.athleteId ?? null, steps: facts?.steps ?? null };
         if (facts?.distanceM && (facts.movingS || facts.elapsedS)) return { distanceM: facts.distanceM, seconds: (facts.movingS ?? facts.elapsedS)!, elapsedS: facts.elapsedS, startUtc: null, athleteId: facts.athleteId ?? f?.athleteId ?? null, steps: facts.steps };
         return null;
