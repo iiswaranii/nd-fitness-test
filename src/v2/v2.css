@@ -660,3 +660,13 @@ details.v-settings > .stack { margin-top: 16px; }
 .v-motion .knob::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .25s var(--ease); }
 .v-motion[aria-checked="true"] .knob { background: var(--ok); }
 .v-motion[aria-checked="true"] .knob::after { transform: translateX(16px); }
+
+/* Natural rainbow shine through the middle of the card: soft even at rest, sweeps as you drag */
+.v-holo .sheen { opacity: calc(.22 + var(--hyp) * .38); mix-blend-mode: color-dodge; }
+.v-holo .sheen::before {
+  background: linear-gradient(118deg, transparent 30%, hsla(330,100%,78%,.35) 38%, hsla(40,100%,72%,.4) 43%, hsla(90,100%,72%,.38) 47%, hsla(180,100%,75%,.4) 51%, hsla(225,100%,78%,.4) 55%, hsla(280,100%,78%,.35) 60%, transparent 68%);
+  filter: blur(6px); }
+.v-holo .sheen { opacity: calc(.55 + var(--hyp) * .35); mix-blend-mode: screen; }
+.v-holo .sheen::before {
+  background: linear-gradient(118deg, transparent 32%, hsla(330,100%,80%,.32) 39%, hsla(40,100%,75%,.36) 43.5%, hsla(95,100%,75%,.34) 47.5%, hsla(180,100%,78%,.36) 51.5%, hsla(225,100%,80%,.36) 55.5%, hsla(280,100%,80%,.32) 60%, transparent 67%);
+  filter: blur(8px); }

@@ -23,7 +23,6 @@ const mix = (hex: string, w: number) => {
   return `#${f(r)}${f(g)}${f(b)}`;
 };
 const esc = (s: string) => s.replace(/[&<>"]/g, (k) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[k]!));
-const pad3 = (n: number) => String(n).padStart(3, '0');
 const icon = (k: string, x: number, y: number, s: number, col = '#fff', w = 2.2) =>
   `<g transform="translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON_PATHS[k] ?? ICON_PATHS.sparkle}"/></g>`;
 const star = (x: number, y: number, r: number, o: number) =>
@@ -94,15 +93,14 @@ function panelsSvg(c: CardData, name: string, city: string | null, quote: number
       <text x="${W / 2}" y="${c.multi ? 558 : 634}" text-anchor="middle" font-size="14" font-weight="700" font-style="italic" fill="#1A1410">${esc(c.multi ? 'My challenges today' : c.title)}${city ? ` · ${esc(city)}` : ''}${c.multi ? '' : ` · of ${fmt(c.target)} ${esc(c.unit)}`}</text>
       ${rows}
       <text x="${W / 2}" y="${c.multi ? 788 : 762}" text-anchor="middle" font-size="19" font-weight="700" font-style="italic" fill="#3A2A20">“${esc(QUOTES[quote] ?? QUOTES[0])}”</text>
-      ${c.multi ? '' : `<rect x="40" y="780" width="${W - 80}" height="54" rx="27" fill="${BRAND}"/>
-      <text x="100" y="814" font-size="21" font-weight="800" fill="#fff">Namdhari Fitness Connect</text>
-      <text x="${W - 58}" y="813" text-anchor="end" font-size="13" font-weight="800" fill="rgba(255,255,255,.85)">No. ${pad3(Math.min(c.day, c.days))}/${pad3(c.days)}</text>`}
+      ${c.multi ? '' : `<rect x="40" y="780" width="${W - 80}" height="54" rx="27" fill="${BRAND}"/><rect x="40" y="780" width="${W - 80}" height="27" rx="13.5" fill="#fff" opacity=".12"/>
+      <text x="${W / 2 + 24}" y="816" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" letter-spacing=".5">Namdhari Fitness Connect</text>`}
     </g>`;
 }
 // The multi card puts the brand strip at the very bottom.
 const LOGO = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(appIcon);
 const logoTag = (c: CardData, o: { x: number; y: number }) => `<g transform="translate(${o.x * .2} ${o.y * .2})"><image href="${LOGO}" x="${c.multi ? 50 : 46}" y="${c.multi ? 808 : 785}" width="${c.multi ? 32 : 44}" height="${c.multi ? 32 : 44}"/></g>`;
-const multiBrand = (c: CardData) => (c.multi ? `<rect x="40" y="804" width="${W - 80}" height="40" rx="20" fill="${BRAND}"/><text x="92" y="830" font-size="16" font-weight="800" fill="#fff">Namdhari Fitness Connect</text>` : '');
+const multiBrand = (c: CardData) => (c.multi ? `<rect x="40" y="804" width="${W - 80}" height="40" rx="20" fill="${BRAND}"/><text x="${W / 2 + 20}" y="831" text-anchor="middle" font-size="20" font-weight="900" fill="#fff" letter-spacing=".5">Namdhari Fitness Connect</text>` : '');
 
 const loadImg = (src: string, cors = false) => new Promise<HTMLImageElement>((res, rej) => {
   const i = new Image(); if (cors) i.crossOrigin = 'anonymous';
@@ -142,30 +140,7 @@ export async function shareCardImage(c: CardData, name: string, city: string | n
   setTimeout(() => URL.revokeObjectURL(el.href), 4000);
 }
 
-let gyroOn = false;
 const HINT = 'ndf-card-hint-seen';
-const MOTION = 'ndf-card-motion';
-const needsGyroPermission = () => typeof (globalThis.DeviceOrientationEvent as unknown as { requestPermission?: unknown })?.requestPermission === 'function';
-const gyroListeners = new Set<() => void>();
-/** "Card motion" (moving the phone tilts the cards): on unless the member turns it off in the Feed. */
-export const motionOn = () => { try { return localStorage.getItem(MOTION) !== 'off'; } catch { return true; } };
-export function setMotion(on: boolean) { try { localStorage.setItem(MOTION, on ? 'on' : 'off'); } catch { /* ignore */ } gyroListeners.forEach((f) => f()); if (on) enableMotion(); }
-/**
- * Android and most phones give motion straight away. iPhones only after the person taps something once, so
- * the first tap anywhere on the page asks (one time) and from then on every card moves with the phone.
- */
-export function enableMotion() {
-  if (!motionOn()) return;
-  if (gyroOn || !needsGyroPermission()) { gyroOn = true; return; }
-  const ask = async () => {
-    document.removeEventListener('touchend', ask, true); document.removeEventListener('click', ask, true);
-    try {
-      const r = await (DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }).requestPermission();
-      if (r === 'granted') { gyroOn = true; gyroListeners.forEach((f) => f()); }
-    } catch { /* touch only */ }
-  };
-  document.addEventListener('touchend', ask, true); document.addEventListener('click', ask, true);
-}
 
 /**
  * Holo glitter, like the "sparkle" foil on real cards: a dense field of tiny grains over the whole card plus a
@@ -182,7 +157,7 @@ function Glitter({ x, y, seed, photo }: { x: number; y: number; seed: number; ph
     let r = seed || 7; const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
     const N = 5200, g = new Float32Array(N * 5); // x, y, depth, facet angle, size
     for (let i = 0; i < N; i++) { g[i * 5] = rnd(); g[i * 5 + 1] = rnd(); g[i * 5 + 2] = [.3, .65, 1][Math.floor(rnd() * 3)]; g[i * 5 + 3] = rnd() * Math.PI * 2; g[i * 5 + 4] = .7 + rnd() * 1.1; }
-    const stars = Array.from({ length: 16 }, () => ({ x: rnd(), y: rnd() * .7, s: 2 + rnd() * 3.2, d: [.5, 1, 1.4][Math.floor(rnd() * 3)], a: rnd() * Math.PI * 2, h: rnd() * 360 }));
+    const stars: { x: number; y: number; s: number; d: number; a: number; h: number }[] = [];
     const size = () => { const dpr = Math.min(2, devicePixelRatio || 1); const w = cv.clientWidth, h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; st.current = { grains: g, stars, w, h, dpr }; setVer((v) => v + 1); };
     size();
     const ro = new ResizeObserver(() => { size(); }); ro.observe(cv);
@@ -192,7 +167,7 @@ function Glitter({ x, y, seed, photo }: { x: number; y: number; seed: number; ph
     const cv = ref.current, S = st.current; if (!cv || !S) return;
     const ctx = cv.getContext('2d'); if (!ctx) return;
     const raf = requestAnimationFrame(() => {
-      const { grains: g, stars, w, h, dpr } = S;
+      const { grains: g, w, h, dpr } = S;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       ctx.save(); ctx.beginPath(); ctx.roundRect(0, 0, w, h, w * .054); ctx.clip();
@@ -212,18 +187,6 @@ function Glitter({ x, y, seed, photo }: { x: number; y: number; seed: number; ph
         const sz = gs * (lit > .4 ? 1.6 : 1);
         ctx.fillRect(gx * w + y * d * .9, gy * h - x * d * .9, sz, sz);
       }
-      for (const f of stars) {
-        const lit = Math.pow(Math.max(0, Math.cos(f.a - phase * 1.3)), 6);
-        if (lit < .06) continue;
-        const px = f.x * w + y * f.d, py = f.y * h - x * f.d, s2 = f.s * (.5 + lit * .9);
-        const hue = (f.h + phase * 120) % 360;
-        ctx.fillStyle = `hsla(${hue}, 100%, 85%, ${lit})`;
-        ctx.shadowColor = `hsla(${hue}, 100%, 70%, ${lit})`; ctx.shadowBlur = 10 * lit;
-        ctx.beginPath();
-        ctx.moveTo(px, py - s2 * 2.6); ctx.quadraticCurveTo(px + s2 * .3, py - s2 * .3, px + s2 * 2.6, py); ctx.quadraticCurveTo(px + s2 * .3, py + s2 * .3, px, py + s2 * 2.6);
-        ctx.quadraticCurveTo(px - s2 * .3, py + s2 * .3, px - s2 * 2.6, py); ctx.quadraticCurveTo(px - s2 * .3, py - s2 * .3, px, py - s2 * 2.6); ctx.fill();
-        ctx.shadowBlur = 0;
-      }
       ctx.restore();
     });
     return () => cancelAnimationFrame(raf);
@@ -231,38 +194,11 @@ function Glitter({ x, y, seed, photo }: { x: number; y: number; seed: number; ph
   return <canvas ref={ref} className="glitter" aria-hidden="true" />;
 }
 
-export function Card3D({ c, name, city, quote, live = true, hint = false }: { c: CardData; name: string; city: string | null; quote: number; live?: boolean; hint?: boolean }) {
+export function Card3D({ c, name, city, quote, hint = false }: { c: CardData; name: string; city: string | null; quote: number; live?: boolean; hint?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [t, setT] = useState({ x: 0, y: 0, on: false });
   const drag = useRef(false);
   const [showHint, setShowHint] = useState(() => { try { return hint && !localStorage.getItem(HINT); } catch { return hint; } });
-  const [gyro, setGyro] = useState(() => motionOn() && (gyroOn || !needsGyroPermission()));
-  useEffect(() => { enableMotion(); const f = () => setGyro(motionOn() && (gyroOn || !needsGyroPermission())); gyroListeners.add(f); return () => { gyroListeners.delete(f); }; }, []);
-
-  useEffect(() => {
-    if (!live || !gyro) return;
-    const el = ref.current;
-    let base: { b: number; g: number } | null = null, raf = 0, next: { x: number; y: number } | null = null, prev = { x: 0, y: 0 };
-    const on = (e: DeviceOrientationEvent) => {
-      if (drag.current || e.beta === null || e.gamma === null) return;
-      base ??= { b: e.beta, g: e.gamma };
-      // The resting point slowly follows how the phone is held, so the card reacts to movement, not posture.
-      base = { b: base.b * .97 + e.beta * .03, g: base.g * .97 + e.gamma * .03 };
-      next = { x: Math.max(-24, Math.min(24, (e.beta - base.b) * -1.6)), y: Math.max(-24, Math.min(24, (e.gamma - base.g) * 1.6)) };
-      if (!raf) raf = requestAnimationFrame(() => {
-        raf = 0;
-        if (next && (Math.abs(next.x - prev.x) > .25 || Math.abs(next.y - prev.y) > .25)) { prev = next; setT({ ...next, on: true }); }
-      });
-    };
-    // Only listen while the card is on screen (saves battery with many cards in the feed).
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) window.addEventListener('deviceorientation', on);
-      else { window.removeEventListener('deviceorientation', on); base = null; }
-    }, { threshold: .2 });
-    if (el) io.observe(el);
-    return () => { window.removeEventListener('deviceorientation', on); io.disconnect(); cancelAnimationFrame(raf); };
-  }, [live, gyro]);
-
   const used = () => { if (showHint) { setShowHint(false); try { localStorage.setItem(HINT, '1'); } catch { /* ignore */ } } };
   const move = (x: number, y: number) => {
     const r = ref.current!.getBoundingClientRect();
@@ -295,7 +231,7 @@ export function Card3D({ c, name, city, quote, live = true, hint = false }: { c:
           <div className="glare" aria-hidden="true" />
         </div>
       </div>
-      {showHint ? <div className="v-tcg-hint" aria-hidden="true"><span className="hand">👆</span>Tilt your phone or drag the card</div> : null}
+      {showHint ? <div className="v-tcg-hint" aria-hidden="true"><span className="hand">👆</span>Drag the card to see it shine</div> : null}
     </div>
   );
 }
