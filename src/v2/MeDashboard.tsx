@@ -2,14 +2,10 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
-import { TrophyRack } from '../components/TrophyRack';
 import { useStore } from '../lib/store';
 import { useSession } from '../lib/session';
-import { addDays, fmtRange, parse, today } from '../lib/dates';
+import { addDays, parse, today } from '../lib/dates';
 import { progress, status } from '../lib/progress';
-import type { Challenge } from '../lib/types';
-import { toneOf } from './palette';
-import { lookOf } from '../lib/look';
 import { Columns, Num } from './viz';
 import { samplesOn, setSamples } from './samples';
 
@@ -50,6 +46,7 @@ export function MeDashboard() {
           <h1>{name}</h1>
           <p>{where || 'Add where you live in Settings'}</p>
         </div>
+        {isAdmin ? <button className="v-chip" style={{ marginLeft: 'auto', border: 0 }} onClick={() => nav('/admin')}><Icon name="grid" />Admin</button> : null}
       </div>
 
       <section className="v-rise" style={{ animationDelay: '.05s' }}>
@@ -69,16 +66,11 @@ export function MeDashboard() {
           rows={y.months.map(({ m }, i) => ({ label: MON[m].slice(0, 1), value: y.perMonth[i], title: `${MON[m]}: ${y.perMonth[i]} active days` }))} />
       </div>
 
-      <TrophyRack />
-
-      {list.length ? (
-        <section>
-          <div className="v-sec-h"><h2>Your challenges</h2><span>{list.length} this year</span></div>
-          <div className="v-past">
-            {list.map((c) => <PastRow key={c.id} c={c} pct={y.ps.get(c.id)!.pct} done={y.ps.get(c.id)!.done} onOpen={() => nav(`/c/${c.id}`)} />)}
-          </div>
-        </section>
-      ) : null}
+      <button className="v-switch" onClick={() => nav('/results')}>
+        <span className="v-bub" style={{ ['--tc' as string]: 'var(--gold)' }}><Icon name="podium" /></span>
+        <span style={{ minWidth: 0 }}><span className="strong" style={{ display: 'block' }}>Results and trophies</span><span className="small muted">{list.length} {list.length === 1 ? 'challenge' : 'challenges'} this year</span></span>
+        <Icon name="chev" />
+      </button>
 
       {isAdmin ? (
         <button className="v-switch" role="switch" aria-checked={sampleOn}
@@ -92,20 +84,5 @@ export function MeDashboard() {
         </button>
       ) : null}
     </div>
-  );
-}
-
-function PastRow({ c, pct, done, onOpen }: { c: Challenge; pct: number; done: boolean; onOpen: () => void }) {
-  const st = status(c);
-  return (
-    <button className={`t-${toneOf(c)}`} onClick={onOpen}>
-      <span className="v-bub"><Icon name={lookOf(c).icon} /></span>
-      <span className="grow">
-        <span className="t">{c.title}</span>
-        <span className="s">{fmtRange(c.start_date, c.end_date)}</span>
-        <span className="v-meter" style={{ display: 'block' }}><i style={{ width: `${pct}%` }} /></span>
-      </span>
-      <span className={`v-pill${done ? ' ok' : st === 'active' ? ' live' : ''}`}>{done ? 'Done ✓' : st === 'active' ? 'Live' : `${Math.round(pct)}%`}</span>
-    </button>
   );
 }

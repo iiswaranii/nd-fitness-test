@@ -295,3 +295,30 @@ details.v-settings > .stack { margin-top: 16px; }
 .v-switch .knob::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .25s var(--ease); }
 .v-switch[aria-checked="true"] .knob { background: var(--ok); }
 .v-switch[aria-checked="true"] .knob::after { transform: translateX(18px); }
+
+/* Tab bar: Challenges is the big button in the middle */
+.v-tabbar .tab-pill { width: 48px; }
+.v-tabbar .tab[aria-current="page"] .tab-pill { background: color-mix(in srgb, var(--sun) 15%, transparent); color: var(--sun); }
+.v-center { position: relative; }
+.v-center-btn { width: 58px; height: 58px; margin-top: -26px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  background: var(--sun); box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--sun) 70%, transparent), 0 0 0 5px var(--surface); transition: transform .25s var(--ease); }
+.v-center-btn .ic { width: 28px; height: 28px; stroke-width: 2.2; }
+.v-center:active .v-center-btn { transform: scale(.92); }
+.v-center[aria-current="page"] .v-center-btn { background: var(--ink); }
+.v-center[aria-current="page"] .tab-l { color: var(--ink); font-weight: 800; }
+.v-center .tab-badge { top: -24px; left: calc(50% + 14px); }
+
+/* Log grid */
+.v-grid { display: grid; gap: 8px 6px; align-items: center; }
+.v-grid-h { text-align: center; font-size: 10.5px; font-weight: 800; color: var(--muted); display: grid; }
+.v-grid-h b { font: 700 15px var(--font-d); color: var(--ink); }
+.v-grid-h.now b { color: var(--sun); }
+.v-grid-name { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); font-weight: 800; font-size: 13px; line-height: 1.2; min-width: 0; }
+.v-grid-name > span:last-child { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.v-grid-c { width: 40px; height: 40px; border-radius: 12px; border: 0; display: grid; place-items: center; background: var(--tb); color: var(--tc); transition: transform .15s var(--ease), background .2s; }
+.v-grid-c:active { transform: scale(.9); }
+.v-grid-c .ic { width: 20px; height: 20px; stroke-width: 2.6; }
+.v-grid-c.yes { background: var(--ok); color: #fff; }
+.v-grid-c.no { background: var(--no); color: #fff; }
+.v-grid-c.changed { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.v-grid-c.off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }

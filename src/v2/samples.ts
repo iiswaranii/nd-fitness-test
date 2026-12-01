@@ -9,10 +9,14 @@ import type { Activity, Challenge, HabitLog, Participant } from '../lib/types';
 
 const ON = 'ndf-samples';
 const KEY = 'ndf-samples-mine-v1';
-export const samplesOn = () => { try { return localStorage.getItem(ON) === '1'; } catch { return false; } };
+/** The app owner's account sees sample challenges until he switches them off. */
+const OWNER = ['swaran2596@gmail.com'];
+let ownerSignedIn = false;
+export const samplesOn = () => { try { const v = localStorage.getItem(ON); return v === '1' || (v === null && ownerSignedIn); } catch { return false; } };
 export function setSamples(on: boolean) {
-  try { if (on) localStorage.setItem(ON, '1'); else { localStorage.removeItem(ON); localStorage.removeItem(KEY); } } catch { /* ignore */ }
+  try { localStorage.setItem(ON, on ? '1' : '0'); if (!on) localStorage.removeItem(KEY); } catch { /* ignore */ }
 }
+async function checkOwner() { const u = await auth.currentUser(); ownerSignedIn = !!u?.email && OWNER.includes(u.email.toLowerCase()); }
 const isSample = (id: string) => id.startsWith('sample-');
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -36,6 +40,8 @@ function defs(): SampleDef[] {
     c('walk', -12, 30, { title: '100 km in November', category: 'activity', sport: 'walk', metric: 'distance', unit: 'km', target: 100, n: 1480, skill: .7 }),
     c('ride', 4, 21, { title: 'Ride 300 km', category: 'activity', sport: 'ride', metric: 'distance', unit: 'km', target: 300, n: 210, join: false, skill: .6 }),
     c('steps', -60, 21, { title: 'October Steps', habit_key: 'steps', daily_target: 8000, n: 930, skill: .75 }),
+    c('diwali', -45, 14, { title: 'Diwali 50 km Walk', category: 'activity', sport: 'walk', metric: 'distance', unit: 'km', target: 50, n: 1120, skill: .7 }),
+    c('sleep', -100, 21, { title: 'Sleep by 10:30', habit_key: 'sleep-early', daily_target: 630, n: 640, skill: .7 }),
   ];
 }
 
@@ -67,6 +73,7 @@ function goodValue(d: SampleDef, ok: boolean): number {
   switch (d.habit_key) {
     case 'water': return ok ? 3000 : 1750;
     case 'amrit-vela': return ok ? 260 : 330;
+    case 'sleep-early': return ok ? 615 : 720;
     case 'steps': return ok ? 8000 + Math.round(Math.random() * 3000) : 5200;
     default: return ok ? 1 : 0;
   }
@@ -118,13 +125,14 @@ async function board(id: string): Promise<Participant[]> {
 export function withSamples(api: DataApi): DataApi {
   const w: DataApi = Object.create(api);
   w.listChallenges = async () => {
+    await checkOwner();
     const real = await api.listChallenges();
     if (!samplesOn()) return real;
     const m = mine();
     return [...defs().map(({ n, join: _j, skill: _s, ...c }) => ({ ...c, member_count: n + (m.joined[c.id] && !_j ? 1 : 0), joined: !!m.joined[c.id], my_daily_target: m.joined[c.id]?.target ?? null, my_reminder: m.joined[c.id]?.reminder ?? null, eligible: true } as Challenge)), ...real];
   };
-  w.myLogs = async () => [...(await api.myLogs()), ...(samplesOn() ? mine().logs : [])];
-  w.myActivities = async () => [...(samplesOn() ? mine().acts : []), ...(await api.myActivities())];
+  w.myLogs = async () => { await checkOwner(); return [...(await api.myLogs()), ...(samplesOn() ? mine().logs : [])]; };
+  w.myActivities = async () => { await checkOwner(); const real = await api.myActivities(); return [...(samplesOn() ? mine().acts : []), ...real]; };
   w.saveLog = async (cid, date, value, entries) => {
     if (!isSample(cid)) return api.saveLog(cid, date, value, entries);
     const m = mine();

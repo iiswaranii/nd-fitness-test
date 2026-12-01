@@ -18,6 +18,8 @@ import Start, { RESET_FLAG } from './screens/Start';
 import Login from './screens/Login';
 import SetPassword from './screens/SetPassword';
 import Today from './v2/Home';
+import Results from './v2/Results';
+import Log from './v2/Log';
 import Challenges from './screens/Challenges';
 import ChallengeDetail from './screens/ChallengeDetail';
 import Activity from './screens/Activity';
@@ -157,6 +159,8 @@ function memberRoutes(main: boolean) {
         <Route path="/challenges" element={<Challenges />} />
         <Route path="/c/:id" element={<ChallengeDetail />} />
         <Route path="/activity" element={<Activity />} />
+        <Route path="/results" element={<Results />} />
+        <Route path="/log" element={<Log />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/trophies" element={<TrophiesPage />} />
         <Route path="/badges" element={<BadgesPage />} />
