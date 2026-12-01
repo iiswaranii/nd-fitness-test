@@ -2,7 +2,7 @@
 name: Test app → GitHub Pages
 on:
   push:
-    branches: [main, v2]
+    branches: [main]   # after pushing v2, run this on main (Actions → Run workflow) to republish /v2/
   workflow_dispatch:
 permissions:
   contents: read
