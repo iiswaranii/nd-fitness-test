@@ -13,7 +13,8 @@ import { JoinSheet } from '../components/JoinSheet';
 import { AddLinkSheet } from '../components/AddLinkSheet';
 import { ManualActivitySheet } from '../components/ManualActivitySheet';
 import { toneOf } from '../v2/palette';
-import { Milestones, PaceChart } from '../v2/Journey';
+import { Milestones } from '../v2/Journey';
+import { StatChart } from '../v2/StatChart';
 import { FunFacts, Overview, QuoteBanner, Segmented } from '../v2/Parts';
 import { DayLog, StatsRow, Summary } from '../v2/Coach';
 import { ActivityDays } from '../v2/ActivityDays';
@@ -96,7 +97,7 @@ export default function ChallengeDetail() {
 
         {tab === 'me' || !started || st === 'finished' ? <>
         {st !== 'finished' && p ? <StatsRow c={c} p={p} /> : null}
-        {st !== 'finished' && p ? <PaceChart c={c} p={p} /> : null}
+        {st !== 'finished' && p ? <StatChart c={c} p={p} /> : null}
 
         {c.joined && c.category === 'activity' && st === 'active' ? (
           <div className="add-row">
@@ -107,6 +108,8 @@ export default function ChallengeDetail() {
 
         {c.joined && c.category === 'habit' && h && st === 'active' ? <DayLog c={c} /> : null}
         {c.joined && c.category === 'activity' && st === 'active' ? <ActivityDays c={c} /> : null}
+
+        {st !== 'finished' && p ? <FunFacts c={c} p={p} /> : null}
 
         {st !== 'finished' && p ? <Milestones c={c} p={p} /> : null}
 
@@ -141,8 +144,6 @@ export default function ChallengeDetail() {
             </div>
           </section>
         ) : null}
-
-        {st !== 'finished' && p ? <FunFacts c={c} p={p} /> : null}
 
         {st !== 'finished' ? <div className="kv">
           <div className="wide"><div className="k">Goal</div><div className="v">{goalText(c)}</div></div>

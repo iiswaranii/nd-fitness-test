@@ -11,7 +11,7 @@ import type { Challenge } from '../lib/types';
 import { quoteFor } from './quotes';
 import { quickable, tapValue, targetOf } from './quick';
 import { useDaily } from './Journey';
-import { Num } from './viz';
+import { Donut, Num } from './viz';
 import { useLeaveGuard } from './guard';
 
 const WEEKDAY = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
@@ -83,13 +83,13 @@ export function Summary({ c, p }: { c: Challenge; p: Progress }) {
   return (
     <div className={`v-coach v-rise ${mood}`}>
       <div className="v-coach-h">
-        <span className="v-bub"><Icon name={mood === 'done' ? 'trophy' : mood === 'push' ? 'pulse' : 'sparkle'} /></span>
+        <Donut pct={p.pct} size={78} stroke={9} color="#fff" track="rgba(255,255,255,.22)"><b style={{ fontSize: 18 }}><Num value={Math.floor(p.pct)} />%</b></Donut>
         <div>
-          <span className="k">Your summary · day {Math.min(N, days.length)} of {N}</span>
+          <span className="k">{mood === 'done' ? '🏆' : mood === 'push' ? '💪' : '✨'} Your summary · day {Math.min(N, days.length)} of {N}</span>
           <b>{head}</b>
         </div>
       </div>
-      <ul>{lines.slice(0, 3).map((l, i) => <li key={i}><Icon name={l.icon} />{l.text}</li>)}</ul>
+      <ul>{lines.slice(0, 3).map((l, i) => <li key={i} style={{ animationDelay: `${.15 + i * .08}s` }}><span className="li"><Icon name={l.icon} /></span>{l.text}</li>)}</ul>
       <p className="why"><b>Why it matters:</b> {quoteFor(c)}</p>
     </div>
   );
@@ -102,19 +102,19 @@ export function StatsRow({ c, p }: { c: Challenge; p: Progress }) {
   if (c.category === 'habit') {
     const logged = met.filter((m) => m !== null).length;
     return (
-      <div className="v-stats3">
-        <div><div className="k">Good days</div><div className="v"><Num value={p.metDays.length} /><small>/ {c.target}</small></div></div>
-        <div><div className="k">Streak</div><div className="v"><Num value={cur} /><small>best {best}</small></div></div>
-        <div><div className="k">Success</div><div className="v"><Num value={logged ? Math.round((p.metDays.length / met.length) * 100) : 0} />%</div></div>
+      <div className="v-stats3 v-tiles">
+        <div><span className="si g"><Icon name="check" /></span><div className="v"><Num value={p.metDays.length} /><small>/ {c.target}</small></div><div className="k">Good days</div></div>
+        <div><span className="si o"><Icon name="sparkle" /></span><div className="v"><Num value={cur} /><small>best {best}</small></div><div className="k">Streak</div></div>
+        <div><span className="si b"><Icon name="pulse" /></span><div className="v"><Num value={logged ? Math.round((p.metDays.length / met.length) * 100) : 0} />%</div><div className="k">Success</div></div>
       </div>
     );
   }
   const active = per.filter((v) => v > 0).length;
   return (
-    <div className="v-stats3">
-      <div><div className="k">Done</div><div className="v"><Num value={p.value} decimals={p.value % 1 ? 1 : 0} /><small>{unitOf(c)}</small></div></div>
-      <div><div className="k">Active days</div><div className="v"><Num value={active} /></div></div>
-      <div><div className="k">Complete</div><div className="v"><Num value={Math.floor(p.pct)} />%</div></div>
+    <div className="v-stats3 v-tiles">
+      <div><span className="si g"><Icon name={c.sport ?? 'walk'} /></span><div className="v"><Num value={p.value} decimals={p.value % 1 ? 1 : 0} /><small>{unitOf(c)}</small></div><div className="k">Done</div></div>
+      <div><span className="si o"><Icon name="cal" /></span><div className="v"><Num value={active} /></div><div className="k">Active days</div></div>
+      <div><span className="si b"><Icon name="trophy" /></span><div className="v"><Num value={Math.floor(p.pct)} />%</div><div className="k">Complete</div></div>
     </div>
   );
 }

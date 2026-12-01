@@ -203,23 +203,27 @@ export function MyStats({ c, p }: { c: Challenge; p: Progress }) {
   );
 }
 
+const EMOJI: Record<string, string> = { pin: '🗺️', sparkle: '🔥', walk: '🏟️', trophy: '🏅', drop: '💧', moon: '🌙', clock: '⏱️', check: '🌱' };
+
+/**
+ * One fun fact at a time, made from the member's own numbers. A new one each day (and when there's
+ * something new to say after logging).
+ */
 export function FunFacts({ c, p }: { c: Challenge; p: Progress }) {
   const { logs } = useStore();
-  const { profile } = useSession();
+  const { profile, user } = useSession();
   const facts = factsFor(c, p, logs as HabitLog[], homeOf(profile?.city, profile?.state, profile?.country));
   if (!facts.length) return null;
+  const n = Math.floor(Date.now() / 864e5);
+  const f = facts[(n + c.id.length) % facts.length];
+  const first = (profile?.full_name || user?.name || '').split(' ')[0];
   return (
-    <section className="v-rise">
-      <div className="v-sec-h"><h2>Fun facts</h2><span>Swipe →</span></div>
-      <div className="v-facts">
-        {facts.map((f, i) => (
-          <div key={i} className="v-fact">
-            <span className="ic"><Icon name={f.icon} /></span>
-            <b>{f.title}</b>
-            <p>{f.text}</p>
-          </div>
-        ))}
-      </div>
+    <section className="v-funfact v-rise" aria-label="Your fun fact">
+      <span className="em" aria-hidden="true">{EMOJI[f.icon] ?? '✨'}</span>
+      <span className="k">{first ? `Just for you, ${first}` : 'Just for you'} · from your {c.category === 'activity' ? 'kilometres' : 'days'} so far</span>
+      <b>{f.title}</b>
+      <p>{f.text}</p>
+      <span className="ft">A new fun fact tomorrow ✨</span>
     </section>
   );
 }

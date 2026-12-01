@@ -31,6 +31,8 @@ export type CardData = {
   done: boolean;
   /** The member's card photo (one per member, replaced when they pick a new one). */
   photo?: string;
+  /** A card for several challenges at once. */
+  multi?: { title: string; tone: Tone; icon: string; pct: number; value: number; target: number; unit: string }[];
 };
 export type Post = {
   id: string; user_id: string; name: string; city: string | null; challenge_id: string | null; day: string;

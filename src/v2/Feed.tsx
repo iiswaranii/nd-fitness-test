@@ -60,13 +60,13 @@ export default function Feed() {
           <div className="v-hello v-rise"><div className="grow"><p className="sub">Cheer each other on</p><p className="hi">Feed</p></div></div>
 
           {mine.length ? (
-            <button className="v-share-cta v-rise" disabled={postedToday} onClick={() => setCompose(true)}>
+            <button className={`v-share-cta v-rise${postedToday ? ' done' : ''}`} onClick={() => setCompose(true)}>
               <span className="v-bub"><Icon name={postedToday ? 'check' : 'sparkle'} /></span>
               <span className="grow" style={{ minWidth: 0 }}>
-                <b>{postedToday ? 'You’ve shared today’s card' : 'Share today’s card'}</b>
-                <span>{postedToday ? 'Come back tomorrow for your next one.' : 'Show your progress and inspire the sangat.'}</span>
+                <b>{postedToday ? 'Shared today ✓ · make more cards' : 'Make today’s card'}</b>
+                <span>{postedToday ? 'You can still make cards and save them to your phone.' : 'Show your progress and inspire the sangat.'}</span>
               </span>
-              {postedToday ? null : <Icon name="chev" />}
+              <Icon name="chev" />
             </button>
           ) : null}
 
@@ -97,13 +97,13 @@ export default function Feed() {
           {posts?.length ? <p className="small muted" style={{ textAlign: 'center' }}>Posts from the last 6 months</p> : null}
         </div>
       </PullToRefresh>
-      <Composer open={compose} onClose={() => setCompose(false)} items={mine} name={(profile?.full_name || user?.name || 'Me').split(' ')[0]} city={profile?.city ?? null}
+      <Composer open={compose} onClose={() => setCompose(false)} items={mine} posted={postedToday} name={(profile?.full_name || user?.name || 'Me').split(' ')[0]} city={profile?.city ?? null}
         onPosted={() => { setCompose(false); load(); toast('Shared! Your card is in the feed.'); }} />
     </Page>
   );
 }
 
-function Composer({ open, onClose, items, name, city, onPosted }: { open: boolean; onClose: () => void; items: Challenge[]; name: string; city: string | null; onPosted: () => void }) {
+function Composer({ open, onClose, items, posted, name, city, onPosted }: { open: boolean; onClose: () => void; items: Challenge[]; posted: boolean; name: string; city: string | null; onPosted: () => void }) {
   const toast = useToast();
   const { allActivities, logs } = useStore();
   const [cid, setCid] = useState<string | null>(null);
@@ -112,8 +112,21 @@ function Composer({ open, onClose, items, name, city, onPosted }: { open: boolea
   const [photo, setPhoto] = useState<string | null>(() => myCardPhoto());
   const [upl, setUpl] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const c = items.find((x) => x.id === cid) ?? items[0];
-  const card = useMemo(() => (c ? { ...cardFor(c, allActivities, logs), ...(photo ? { photo } : {}) } : null), [c, allActivities, logs, photo]);
+  const live = items.filter((x) => status(x) === 'active');
+  const all = cid === 'all' && live.length > 1;
+  const c = items.find((x) => x.id === cid) ?? live[0] ?? items[0];
+  const card = useMemo<CardData | null>(() => {
+    if (!c) return null;
+    if (all) {
+      const parts = live.map((x) => cardFor(x, allActivities, logs));
+      return {
+        title: 'My challenges', tone: 'violet', icon: 'trophy', day: Math.max(...parts.map((q) => q.day)), days: Math.max(...parts.map((q) => q.days)),
+        value: parts.length, target: parts.length, unit: parts.length === 1 ? 'challenge' : 'challenges', pct: parts.reduce((s, q) => s + q.pct, 0) / parts.length, done: false,
+        multi: parts.map((q) => ({ title: q.title, tone: q.tone, icon: q.icon, pct: q.pct, value: q.value, target: q.target, unit: q.unit })), ...(photo ? { photo } : {}),
+      };
+    }
+    return { ...cardFor(c, allActivities, logs), ...(photo ? { photo } : {}) };
+  }, [c, all, live, allActivities, logs, photo]);
   if (!c || !card) return null;
   return (
     <Sheet open={open} onClose={onClose} label="Share your card">
@@ -131,19 +144,22 @@ function Composer({ open, onClose, items, name, city, onPosted }: { open: boolea
           try { setPhoto(await uploadCardPhoto(f)); } catch (er) { toast(friendlyError(er)); } finally { setUpl(false); }
         }} />
         {items.length > 1 ? (
-          <div className="stack tight"><span className="small muted strong">Challenge</span>
-            <div className="v-opts">{items.map((x) => <button key={x.id} className="v-opt" aria-pressed={x.id === c.id} onClick={() => setCid(x.id)}>{x.title}</button>)}</div>
+          <div className="stack tight"><span className="small muted strong">Card for</span>
+            <div className="v-opts">
+              {live.length > 1 ? <button className="v-opt" aria-pressed={all} onClick={() => setCid('all')}>✨ All my challenges</button> : null}
+              {items.map((x) => <button key={x.id} className="v-opt" aria-pressed={!all && x.id === c.id} onClick={() => setCid(x.id)}>{x.title}</button>)}
+            </div>
           </div>
         ) : null}
         <div className="stack tight"><span className="small muted strong">Your line</span>
           <div className="v-opts">{QUOTES.map((q, i) => <button key={i} className="v-opt" aria-pressed={i === quote} onClick={() => setQuote(i)}>{q}</button>)}</div>
         </div>
-        <p className="small muted" style={{ margin: 0 }}>One card a day. Everyone in the app can see it and cheer you on.</p>
-        <Button loading={busy} onClick={async () => {
+        <p className="small muted" style={{ margin: 0 }}>{posted ? 'You’ve posted today. Make as many cards as you like and save them; your next post opens tomorrow.' : 'One post a day. Make as many cards as you like and save them to your phone.'}</p>
+        <Button loading={busy} disabled={posted} onClick={async () => {
           setBusy(true);
-          try { await feedApi.post({ challenge_id: c.id, kind: card.done ? 'finished' : 'progress', quote, card }); onPosted(); }
+          try { await feedApi.post({ challenge_id: all ? null : c.id, kind: card.done ? 'finished' : 'progress', quote, card }); onPosted(); }
           catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
-        }}><Icon name="sparkle" />Post to feed</Button>
+        }}><Icon name={posted ? 'check' : 'sparkle'} />{posted ? 'Posted today · next post tomorrow' : 'Post to feed'}</Button>
         <Button variant="secondary" onClick={() => shareCardImage(card, name, city, quote).catch(() => toast('Couldn’t make the image. Please try again.'))}><Icon name="download" />Save or share image</Button>
       </div>
     </Sheet>
