@@ -16,6 +16,7 @@ import { toneOf } from '../v2/palette';
 import { Milestones, PaceChart } from '../v2/Journey';
 import { FunFacts, Overview, QuoteBanner, Segmented } from '../v2/Parts';
 import { DayLog, StatsRow, Summary } from '../v2/Coach';
+import { ActivityDays } from '../v2/ActivityDays';
 import { enablePush, pushState } from '../lib/push';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
@@ -105,6 +106,7 @@ export default function ChallengeDetail() {
         ) : null}
 
         {c.joined && c.category === 'habit' && h && st === 'active' ? <DayLog c={c} /> : null}
+        {c.joined && c.category === 'activity' && st === 'active' ? <ActivityDays c={c} /> : null}
 
         {st !== 'finished' && p ? <Milestones c={c} p={p} /> : null}
 

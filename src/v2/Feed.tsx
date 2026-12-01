@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Page } from '../components/Page';
 import { Avatar } from '../components/Avatar';
@@ -17,7 +17,7 @@ import { lookOf } from '../lib/look';
 import type { Activity, Challenge, HabitLog } from '../lib/types';
 import { toneOf } from './palette';
 import { todayPct } from './Rings';
-import { feedApi, QUOTES, type CardData, type Post } from './feedData';
+import { feedApi, forgetCardPhoto, myCardPhoto, QUOTES, uploadCardPhoto, type CardData, type Post } from './feedData';
 import { Card3D, shareCardImage } from './ShareCard';
 
 function cardFor(c: Challenge, acts: Activity[], logs: HabitLog[]): CardData {
@@ -80,7 +80,7 @@ export default function Feed() {
                   <div className="grow"><b>{p.mine ? 'You' : p.name}</b><span>{p.city ? `${p.city} · ` : ''}{ago(p.created_at)}</span></div>
                   {p.mine ? <button className="icon-btn" aria-label="Remove your post" onClick={async () => { try { await feedApi.remove(p); load(); toast('Post removed'); } catch (e) { toast(friendlyError(e)); } }}><Icon name="trash" /></button> : null}
                 </div>
-                <Card3D c={p.card} name={p.name} city={p.city} quote={p.quote} />
+                <Card3D c={p.card} name={p.name} city={p.city} quote={p.quote} hint={i === 0} />
                 <div className="v-post-a">
                   <button className="v-cheer" aria-pressed={p.cheered} onClick={() => cheer(p)} disabled={p.mine} aria-label={`${p.cheered ? 'Cheered' : 'Cheer'} ${p.name}. ${p.cheers} cheers`}>
                     <span className="e" aria-hidden="true">👏</span>{p.cheers ? p.cheers : ''} {p.cheered ? 'Cheered' : p.mine ? 'cheers' : 'Cheer'}
@@ -109,14 +109,27 @@ function Composer({ open, onClose, items, name, city, onPosted }: { open: boolea
   const [cid, setCid] = useState<string | null>(null);
   const [quote, setQuote] = useState(() => new Date().getDate() % QUOTES.length);
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(() => myCardPhoto());
+  const [upl, setUpl] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const c = items.find((x) => x.id === cid) ?? items[0];
-  const card = useMemo(() => (c ? cardFor(c, allActivities, logs) : null), [c, allActivities, logs]);
+  const card = useMemo(() => (c ? { ...cardFor(c, allActivities, logs), ...(photo ? { photo } : {}) } : null), [c, allActivities, logs, photo]);
   if (!c || !card) return null;
   return (
     <Sheet open={open} onClose={onClose} label="Share your card">
       <div className="stack">
         <h2 className="h1" style={{ fontSize: 24 }}>Share your card</h2>
-        <Card3D c={card} name={name} city={city} quote={quote} live={open} />
+        <Card3D c={card} name={name} city={city} quote={quote} live={open} hint />
+        <div className="add-row">
+          <Button variant="secondary" loading={upl} onClick={() => fileRef.current?.click()}><Icon name="camera" />{photo ? 'Change photo' : 'Add your photo'}</Button>
+          {photo ? <Button variant="ghost" onClick={() => { setPhoto(null); forgetCardPhoto(); }}><Icon name="x" />No photo</Button> : null}
+        </div>
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={async (e) => {
+          const f = e.target.files?.[0]; e.target.value = '';
+          if (!f) return;
+          setUpl(true);
+          try { setPhoto(await uploadCardPhoto(f)); } catch (er) { toast(friendlyError(er)); } finally { setUpl(false); }
+        }} />
         {items.length > 1 ? (
           <div className="stack tight"><span className="small muted strong">Challenge</span>
             <div className="v-opts">{items.map((x) => <button key={x.id} className="v-opt" aria-pressed={x.id === c.id} onClick={() => setCid(x.id)}>{x.title}</button>)}</div>

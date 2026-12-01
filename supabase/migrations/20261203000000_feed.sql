@@ -66,3 +66,13 @@ exception when others then raise notice 'pg_cron not available';
 end $$;
 
 notify pgrst, 'reload schema';
+
+-- Card photos: ONE photo per member (card-photos/<user id>/card.jpg), replaced when they pick a new one, so
+-- storage stays small (about 1,500 members × ~80 KB). Anyone can view; only the owner can change theirs.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('card-photos', 'card-photos', true, 400000, array['image/jpeg'])
+on conflict (id) do update set public = true, file_size_limit = 400000, allowed_mime_types = array['image/jpeg'];
+drop policy if exists "card photos: own folder" on storage.objects;
+create policy "card photos: own folder" on storage.objects for all to authenticated
+  using (bucket_id = 'card-photos' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'card-photos' and (storage.foldername(name))[1] = auth.uid()::text);

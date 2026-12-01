@@ -22,9 +22,9 @@ begin
   if me is null then raise exception 'Please log in again.'; end if;
   if p_sport not in ('walk', 'run', 'ride') then raise exception 'Choose walk, run or ride.'; end if;
   if p_source not in ('manual', 'screenshot') then raise exception 'Unknown source.'; end if;
-  -- Today (anywhere on Earth) back to 7 days ago.
-  if p_date > (now() at time zone 'Etc/GMT-14')::date or p_date < (now() at time zone 'Etc/GMT+12')::date - 7 then
-    raise exception 'You can add activities from the last 7 days.';
+  -- Today (anywhere on Earth) back to 31 days ago, so a whole challenge month can be filled in.
+  if p_date > (now() at time zone 'Etc/GMT-14')::date or p_date < (now() at time zone 'Etc/GMT+12')::date - 31 then
+    raise exception 'You can add activities from the last 31 days.';
   end if;
   if p_steps is not null and (p_steps < 0 or p_steps > 100000) then raise exception 'Steps should be between 0 and 100,000.'; end if;
   if p_sport = 'ride' and p_steps is not null then raise exception 'Steps don’t apply to rides.'; end if;

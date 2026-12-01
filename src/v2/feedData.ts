@@ -29,6 +29,8 @@ export type CardData = {
   today?: number; // today's ring, 0–100
   streak?: number;
   done: boolean;
+  /** The member's card photo (one per member, replaced when they pick a new one). */
+  photo?: string;
 };
 export type Post = {
   id: string; user_id: string; name: string; city: string | null; challenge_id: string | null; day: string;
@@ -117,3 +119,37 @@ export const feedApi = {
     saveLocal(local().filter((x) => x.id !== post.id));
   },
 };
+
+/** Shrink a picked photo to a small JPEG (longest side 900 px). */
+async function shrink(file: File, max = 900): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const s = Math.min(1, max / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+    cv.getContext('2d')!.drawImage(img, 0, 0, cv.width, cv.height);
+    return await new Promise((r) => cv.toBlob((b) => r(b!), 'image/jpeg', .78));
+  } finally { URL.revokeObjectURL(url); }
+}
+const PHOTO = 'ndf-card-photo';
+export const myCardPhoto = () => { try { return localStorage.getItem(PHOTO); } catch { return null; } };
+export function forgetCardPhoto() { try { localStorage.removeItem(PHOTO); } catch { /* ignore */ } }
+
+/** Upload the member's card photo (replaces the previous one) and return its address. */
+export async function uploadCardPhoto(file: File): Promise<string> {
+  if (!supabase) {
+    const blob = await shrink(file, 520);
+    const url: string = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result as string); fr.readAsDataURL(blob); });
+    try { localStorage.setItem(PHOTO, url); } catch { /* too big for this phone's storage: still used for this card */ }
+    return url;
+  }
+  const u = await auth.currentUser();
+  if (!u) throw new Error('Please log in again.');
+  const blob = await shrink(file);
+  const path = `${u.id}/card.jpg`;
+  const { error } = await supabase.storage.from('card-photos').upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '3600' });
+  if (error) throw /bucket|not found/i.test(error.message) ? new Error('Photos on cards switch on after the next app update.') : error;
+  const url = `${supabase.storage.from('card-photos').getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
+  try { localStorage.setItem(PHOTO, url); } catch { /* ignore */ }
+  return url;
+}

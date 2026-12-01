@@ -12,6 +12,7 @@ import { quoteFor } from './quotes';
 import { quickable, tapValue, targetOf } from './quick';
 import { useDaily } from './Journey';
 import { Num } from './viz';
+import { useLeaveGuard } from './guard';
 
 const WEEKDAY = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 
@@ -140,6 +141,7 @@ export function DayLog({ c }: { c: Challenge }) {
   const val = (d: string) => (d in draft ? draft[d] : saved(d));
   const stOf = (v: number | null) => (v === null ? null : dayMet(h, t, v) ? 'yes' : 'no');
   const changed = Object.keys(draft).filter((d) => draft[d] !== saved(d));
+  const guard = useLeaveGuard(changed.length > 0, () => setDraft({}));
   const set = (d: string, v: number | null) => setDraft((x) => ({ ...x, [d]: v }));
   const tap = (yes: boolean) => { const cur = stOf(val(sel)); set(sel, cur === (yes ? 'yes' : 'no') ? null : tapValue(c, yes)); };
   const amount = h.kind === 'amount';
@@ -200,6 +202,7 @@ export function DayLog({ c }: { c: Challenge }) {
           <button className="go" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save all'}</button>
         </div>
       ) : null}
+      {guard}
     </section>
   );
 }

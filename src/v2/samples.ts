@@ -180,3 +180,7 @@ export function withSamples(api: DataApi): DataApi {
   };
   return w;
 }
+
+/** Sample challenges keep their activities on this phone too. */
+export function addSampleActivity(a: Activity) { const m = mine(); m.acts.push(a); save(m); }
+export function removeSampleActivity(id: string) { const m = mine(); m.acts = m.acts.filter((a) => a.id !== id); save(m); }
