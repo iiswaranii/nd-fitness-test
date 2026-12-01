@@ -2,7 +2,7 @@
 name: Test app → GitHub Pages
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +25,23 @@ jobs:
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
       - run: cp dist/index.html dist/404.html   # deep links (e.g. /activity) open the app
+      # Version 2 (new design) is built from the v2 branch and served under /v2/, next to the current app.
+      - uses: actions/checkout@v4
+        with:
+          ref: v2
+          path: v2src
+        continue-on-error: true
+      - name: Build v2
+        if: hashFiles('v2src/package.json') != ''
+        working-directory: v2src
+        run: npm ci && npm run build && cp dist/index.html dist/404.html && mkdir -p ../dist/v2 && cp -r dist/. ../dist/v2/
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/v2/
+      - name: Deep links into v2
+        # GitHub Pages has one 404 page for the whole site. A missing path under /v2/ goes to the v2 app,
+        # which opens that page (?p=…); everything else stays with the current app.
+        run: |
+          sed -i 's#<head>#<head><script>(function(){var l=location,i=l.pathname.indexOf("/v2/");if(i>=0){l.replace(l.pathname.slice(0,i+4)+"?p="+encodeURIComponent(l.pathname.slice(i+4)+l.search)+l.hash)}})()</script>#' dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
