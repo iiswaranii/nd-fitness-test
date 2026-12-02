@@ -670,3 +670,31 @@ details.v-settings > .stack { margin-top: 16px; }
 .v-holo .sheen::before {
   background: linear-gradient(118deg, transparent 32%, hsla(330,100%,80%,.32) 39%, hsla(40,100%,75%,.36) 43.5%, hsla(95,100%,75%,.34) 47.5%, hsla(180,100%,78%,.36) 51.5%, hsla(225,100%,80%,.36) 55.5%, hsla(280,100%,80%,.32) 60%, transparent 67%);
   filter: blur(8px); }
+
+/* Group goal (Everyone tab) */
+.v-together { border-radius: var(--r-xl); padding: 18px 16px 14px; color: #fff; position: relative; overflow: hidden; display: grid; gap: 6px;
+  background: radial-gradient(circle at 85% 0, rgba(255,255,255,.22), transparent 45%), linear-gradient(160deg, var(--tc), color-mix(in srgb, var(--tc) 45%, #0b0b14)); box-shadow: 0 20px 40px -24px color-mix(in srgb, var(--tc) 80%, #000); }
+.v-together .k { font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .8; }
+.v-together h3 { margin: 0 0 4px; font: 700 21px/1.2 var(--font-d); }
+.v-together .nums { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: 4px; }
+.v-together .nums b { display: block; font: 800 30px/1 var(--font-d); letter-spacing: -.02em; }
+.v-together .nums span { font-size: 12.5px; font-weight: 700; opacity: .8; }
+.v-together .nums .pc { text-align: right; }
+.v-together .line { margin: 4px 0 0; font: 700 15px/1.35 var(--font-d); }
+.v-together .how { margin: 6px 0 0; display: flex; gap: 6px; align-items: flex-start; font-size: 11.5px; font-weight: 600; opacity: .75; line-height: 1.4; }
+.v-together .how .ic { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.v-together .jar { display: grid; place-items: center; color: #fff; }
+.v-together .jar svg { width: 62%; max-width: 230px; height: auto; overflow: visible; filter: drop-shadow(0 12px 18px rgba(0,0,0,.25)); }
+.v-together .jar .w1 { animation: v-wave 3.2s linear infinite; }
+.v-together .jar .w2 { animation: v-wave 2.2s linear infinite reverse; }
+@keyframes v-wave { to { transform: translateX(-60px); } }
+.v-together .jar .bub { animation: v-bubble 3.2s ease-in infinite; }
+@keyframes v-bubble { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: .8; } 100% { transform: translateY(-150px); opacity: 0; } }
+.v-together .road { --tc: #fff; --ti: #fff; --tb: transparent; --road: rgba(255,255,255,.22); --road-dash: rgba(255,255,255,.45); --surface: color-mix(in srgb, var(--tc) 30%, #222); }
+.v-together .road .v-journey svg circle[fill="var(--surface)"] { fill: rgba(0,0,0,.25); }
+.v-together .mosaic { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; padding: 4px 0; }
+.v-together .mosaic span { aspect-ratio: 1; border-radius: 6px; background: rgba(255,255,255,.14); display: grid; place-items: center; transition: background .4s, transform .4s cubic-bezier(.3,1.6,.5,1); }
+.v-together .mosaic span.on { background: #fff; transform: scale(1); box-shadow: 0 0 10px rgba(255,255,255,.35); }
+.v-together .mosaic span:not(.on) { transform: scale(.8); }
+.v-together .mosaic span .ic { width: 70%; height: 70%; color: var(--tc); }
+@media (prefers-reduced-motion: reduce) { .v-together .jar .w1, .v-together .jar .w2, .v-together .jar .bub { animation: none; } }

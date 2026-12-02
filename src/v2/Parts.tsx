@@ -15,6 +15,7 @@ import { EDIT_DAYS, quickable, tapValue, targetOf } from './quick';
 import { factsFor, homeOf } from './facts';
 import { Area, Bars, Columns, Donut, Num, PieRing } from './viz';
 import { DayChain, JourneyPath } from './Journey';
+import { Together } from './Together';
 
 const WD1 = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const short = (d: string) => parse(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -263,7 +264,8 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
     const total = prog.reduce((s, x) => s + (c.category === 'activity' ? x.km : x.value), 0);
     const finished = prog.filter((x) => x.done).length;
     const avg = prog.length ? prog.reduce((t, x) => t + x.pct, 0) / prog.length : 0;
-    return { avg, days, daily, buckets, total, finished, todayN: days.length && days[days.length - 1] === today() ? daily[daily.length - 1] : 0 };
+    const amountSum = h && h.kind === 'amount' ? ps.reduce((t2, p) => t2 + p.logs.reduce((u, l) => u + (l.value || 0), 0), 0) : 0;
+    return { amountSum, avg, days, daily, buckets, total, finished, todayN: days.length && days[days.length - 1] === today() ? daily[daily.length - 1] : 0 };
   }, [ps, c]);
 
   if (err || (slow && !ps)) return (
@@ -285,9 +287,37 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
   const partToday = n ? Math.round((todayN / n) * 100) : 0;
   const g = ov?.gender;
   const ages = ov?.ages ? Object.entries(ov.ages).filter(([, v]) => v > 0) : [];
+  const together = <Together c={c} members={n} total={total} amount={stats.amountSum * k} />;
+  const genderEl = g ? (
+    <div className="v-panel v-rise">
+      <h3>Men and women</h3>
+      <p className="sub">Everyone in this challenge</p>
+      <div className="v-split">
+        <PieRing parts={[{ value: g.male, color: '#4D8DF7' }, { value: g.female, color: '#F0679A' }, { value: g.other, color: 'var(--muted)' }]} size={120}>
+          <b><Num value={Math.round((g.female / Math.max(1, n)) * 100)} />%</b><span>women</span>
+        </PieRing>
+        <div className="v-legend">
+          <div><i style={{ background: '#4D8DF7' }} />Men<b>{Math.round((g.male / Math.max(1, n)) * 100)}%</b></div>
+          <div><i style={{ background: '#F0679A' }} />Women<b>{Math.round((g.female / Math.max(1, n)) * 100)}%</b></div>
+          {g.other ? <div><i style={{ background: 'var(--muted)' }} />Not said<b>{Math.round((g.other / Math.max(1, n)) * 100)}%</b></div> : null}
+        </div>
+      </div>
+    </div>
+  ) : null;
+  const agesEl = ages.length ? (
+    <div className="v-panel v-rise">
+      <h3>Age groups</h3>
+      <p className="sub">Share of members in each age group</p>
+      <Bars color="var(--tc)" rows={ages.map(([l, v]) => ({ label: l, value: v, sub: `${Math.round((v / Math.max(1, n)) * 100)}%` }))} />
+    </div>
+  ) : null;
+
+  // Members: the group goal, plus who is taking part (men/women, ages). Nothing more.
+  if (!isAdmin) return <div className="stack tight">{together}{genderEl}{agesEl}</div>;
 
   return (
     <div className="stack tight">
+      {together}
       <div className="v-bento">
         <div className="v-tile tone">
           <span className="ic"><Icon name="users" /></span>
@@ -327,30 +357,8 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
         </div>
       </div>
 
-      {isAdmin && g ? (
-        <div className="v-panel">
-          <h3>Men and women</h3>
-          <p className="sub">Everyone who joined</p>
-          <div className="v-split">
-            <PieRing parts={[{ value: g.male, color: '#4D8DF7' }, { value: g.female, color: '#F0679A' }, { value: g.other, color: 'var(--muted)' }]} size={120}>
-              <b><Num value={n} /></b><span>members</span>
-            </PieRing>
-            <div className="v-legend">
-              <div><i style={{ background: '#4D8DF7' }} />Men<b>{Math.round((g.male / Math.max(1, n)) * 100)}%</b></div>
-              <div><i style={{ background: '#F0679A' }} />Women<b>{Math.round((g.female / Math.max(1, n)) * 100)}%</b></div>
-              {g.other ? <div><i style={{ background: 'var(--muted)' }} />Not said<b>{Math.round((g.other / Math.max(1, n)) * 100)}%</b></div> : null}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {isAdmin && ages.length ? (
-        <div className="v-panel">
-          <h3>Age groups</h3>
-          <p className="sub">Members by age</p>
-          <Bars color="var(--tc)" rows={ages.map(([l, v]) => ({ label: l, value: v }))} />
-        </div>
-      ) : null}
+      {genderEl}
+      {agesEl}
 
       {isAdmin && ov?.places?.length ? (
         <div className="v-panel">
