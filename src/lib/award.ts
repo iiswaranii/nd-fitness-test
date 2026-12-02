@@ -148,7 +148,7 @@ ${place ? `<g>
   <path d="M38.4 119.6h43.2l1.7 1.7v10.4l-1.7 1.7H38.4l-1.7-1.7v-10.4z" fill="url(#${id}m)"/>
   <path d="M39.6 121.2h40.8l.9.9v8.8l-.9.9H39.6l-.9-.9v-8.8z" fill="none" stroke="${m.deep}" stroke-width=".55" opacity=".7"/>
   <path d="${star(44.3, 126.5, 2.3)}M${star(75.7, 126.5, 2.3).slice(1)}" fill="${m.ink}" opacity=".75"/>
-  <text x="60" y="129.7" text-anchor="middle" font-size="8.6" font-weight="800" letter-spacing=".9" fill="${m.ink}" font-family="Sora, system-ui, -apple-system, sans-serif">${place}</text>
+  <text x="60" y="129.7" text-anchor="middle" font-size="8.6" font-weight="800" letter-spacing=".9" fill="${m.ink}" font-family="-apple-system, system-ui, Roboto, sans-serif">${place}</text>
 </g>` : ''}
 </svg>`;
 }
@@ -183,7 +183,7 @@ ${stand ? `<ellipse cx="60" cy="133" rx="30" ry="4.5" fill="#000" opacity=".35"/
 <g clip-path="url(#${id}c)"><circle cx="60" cy="54" r="60" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="2" stroke-dasharray="1 5"/></g>
 <g transform="translate(60 54) scale(1.9) translate(-12 -12)" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" filter="url(#${id}s)"><path d="${icon}"/></g>
 <path d="${inner}" fill="url(#${id}g)" stroke="url(#${id}g)" stroke-width="5" stroke-linejoin="round" style="mix-blend-mode:screen"/>
-${o.rank ? `<g transform="translate(60 ${k === 'run' || k === 'habit' ? 101 : 96})"><circle r="11.5" fill="url(#${id}m)" stroke="${md}" stroke-width="1"/><text y="5.2" text-anchor="middle" font-size="15" font-weight="800" fill="${ink}" font-family="Sora, system-ui, -apple-system, sans-serif">${o.rank}</text></g>` : ''}
+${o.rank ? `<g transform="translate(60 ${k === 'run' || k === 'habit' ? 101 : 96})"><circle r="11.5" fill="url(#${id}m)" stroke="${md}" stroke-width="1"/><text y="5.2" text-anchor="middle" font-size="15" font-weight="800" fill="${ink}" font-family="-apple-system, system-ui, Roboto, sans-serif">${o.rank}</text></g>` : ''}
 </svg>`;
 }
 

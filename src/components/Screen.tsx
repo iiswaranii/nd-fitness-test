@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useContext } from 'react';
 import { PaneRootContext, usePane } from '../lib/pane';
@@ -25,61 +25,8 @@ export function Screen({
   // to), go to Today instead of leaving the app.
   const goBack = pane === 'right' ? () => nav(-1) : onBack ?? (() => (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0 ? nav(-1) : nav('/', { replace: true })));
 
-  useEffect(() => {
-    if (!back) return;
-    const el = ref.current;
-    if (!el) return;
-    // Browsers (Safari, Chrome) already go back on an edge swipe. Doing it here too went back twice,
-    // so this gesture is only for the installed app, which has no swipe of its own.
-    const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
-    if (!standalone) return;
-    // iOS-style: the page follows your finger. Let go past half the screen, or flick quickly, to go back;
-    // otherwise it springs back into place.
-    let x0 = -1, y0 = 0, dx = 0, t0 = 0, lastX = 0, lastT = 0, v = 0, popped = false, locked = false;
-    const onPop = () => { popped = true; };
-    window.addEventListener('popstate', onPop);
-    const start = (e: TouchEvent) => {
-      const t = e.touches[0];
-      if (t.clientX > 30) { x0 = -1; return; }
-      x0 = t.clientX; y0 = t.clientY; dx = 0; v = 0; popped = false; locked = false;
-      t0 = lastT = performance.now(); lastX = t.clientX;
-      el.style.transition = 'none';
-    };
-    const move = (e: TouchEvent) => {
-      if (x0 < 0) return;
-      const t = e.touches[0];
-      dx = Math.max(0, t.clientX - x0);
-      if (!locked) {
-        if (Math.abs(t.clientY - y0) > 12 && Math.abs(t.clientY - y0) > dx) { x0 = -1; el.style.transform = ''; return; } // scrolling, not swiping
-        if (dx > 8) locked = true;
-      }
-      const now = performance.now();
-      v = (t.clientX - lastX) / Math.max(1, now - lastT); lastX = t.clientX; lastT = now;
-      el.style.transform = `translate3d(${dx}px,0,0)`;
-      el.style.boxShadow = '-12px 0 30px rgba(0,0,0,.12)';
-    };
-    const end = () => {
-      if (x0 < 0) return;
-      x0 = -1;
-      const w = el.clientWidth || window.innerWidth;
-      const go = !popped && locked && (dx > w * .5 || (v > .6 && dx > 40));
-      el.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s';
-      if (go) {
-        el.style.transform = `translate3d(${w}px,0,0)`;
-        window.setTimeout(() => goBack(), 170);
-      } else {
-        el.style.transform = '';
-        el.style.boxShadow = '';
-        window.setTimeout(() => { el.style.transition = ''; }, 240);
-      }
-      void t0;
-    };
-    el.addEventListener('touchstart', start, { passive: true });
-    el.addEventListener('touchmove', move, { passive: true });
-    el.addEventListener('touchend', end);
-    el.addEventListener('touchcancel', end);
-    return () => { window.removeEventListener('popstate', onPop); el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); };
-  });
+  // No custom swipe: iPhone (browser and installed app) and Android have their own back gesture, and doing
+  // it here as well showed two pages sliding at once. Their gesture goes back one step, like the Back button.
 
   return (
     <div ref={ref} className={`screen ${cameBack() ? '' : 'screen-enter'} ${center ? 'center' : ''} ${className}`}>

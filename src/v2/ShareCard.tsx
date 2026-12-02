@@ -107,7 +107,7 @@ const loadImg = (src: string, cors = false) => new Promise<HTMLImageElement>((re
   i.onload = () => res(i); i.onerror = rej; i.src = src;
 });
 const svgUrl = (inner: string, w: number, h: number, vb = `0 0 ${W} ${H}`) =>
-  'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vb}" font-family="Sora, Figtree, system-ui, sans-serif">${inner}</svg>`);
+  'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vb}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">${inner}</svg>`);
 
 /** Save or share the card as a PNG, 1080 × 1350 (Instagram portrait): the share sheet on phones, a download elsewhere. */
 export async function shareCardImage(c: CardData, name: string, city: string | null, quote: number) {

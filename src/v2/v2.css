@@ -1,5 +1,8 @@
 /* Version 2 look: warm light background, soft pastel bento cards, one colour per kind of task. */
 :root {
+  /* The phone's own font: San Francisco on iPhone, Roboto on Android, Segoe on Windows. Clean and native. */
+  --font-d: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-b: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --bg: #FFF7EE; --surface: #FFFFFF; --surface-2: #F6EADB;
   --ink: #26170E; --ink-2: #4A3526; --muted: #8A7666;
   --road: rgba(255,255,255,.75); --road-dash: rgba(38,23,14,.18); --gold: #F5A524; --sun: #E8572F;
@@ -765,3 +768,6 @@ details.v-admin > .stack { padding: 0 10px 12px; }
 .v-soon .btn-tip .ic { margin-left: auto; width: 16px; height: 16px; flex: none; }
 .v-soon.small { padding: 18px 16px 16px; }
 .v-soon.small h2 { font-size: 19px; }
+
+/* Counting numbers keep the size and weight of the text around them (e.g. "16%" is one size). */
+span.v-num { font: inherit !important; letter-spacing: inherit !important; color: inherit !important; opacity: 1 !important; margin: 0 !important; padding: 0 !important; display: inline !important; text-transform: none !important; }

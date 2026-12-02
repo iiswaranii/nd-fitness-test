@@ -42,7 +42,7 @@ export function Num({ value, decimals = 0, suffix = '' }: { value: number; decim
     raf = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(raf); from.current = b; };
   }, [value, decimals, suffix]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <span ref={ref}>{f(from.current)}</span>;
+  return <span ref={ref} className="v-num">{f(from.current)}</span>;
 }
 
 /** Becomes true once the element scrolls into view, so charts animate when you reach them. */
