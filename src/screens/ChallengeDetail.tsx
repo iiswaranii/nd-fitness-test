@@ -2,7 +2,6 @@ import { FinishedSummary } from '../components/FinishedSummary';
 import { fmtMoment, joinByText, regOpensText, fmtWindow } from '../lib/dates';
 import { ReminderPicker, fmtReminder } from '../components/TimeWheel';
 import { useCallback, useEffect, useState } from 'react';
-import { Community } from '../components/Community';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Screen } from '../components/Screen';
 import { PullToRefresh, RefreshButton } from '../components/PullToRefresh';
@@ -37,7 +36,7 @@ export default function ChallengeDetail() {
   const { id } = useParams();
   const nav = useNavigate();
   const toast = useToast();
-  const { challenges, allActivities: activities, logs, reload, loading, markSeen, isAdmin } = useStore();
+  const { challenges, allActivities: activities, logs, reload, loading, markSeen } = useStore();
   const c = challenges.find((x) => x.id === id);
   useEffect(() => { if (c) markSeen(c.id); }, [c, markSeen]);
   const [tick, setTick] = useState(0);
@@ -91,7 +90,6 @@ export default function ChallengeDetail() {
         {tab === 'all' && started && st !== 'finished' ? (
           <>
             <Overview c={c} refreshKey={tick} />
-            {isAdmin ? <Community c={c} refreshKey={tick} /> : null}
           </>
         ) : null}
 

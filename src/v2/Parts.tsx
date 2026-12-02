@@ -16,6 +16,7 @@ import { factsFor, homeOf } from './facts';
 import { Area, Bars, Columns, Donut, Num, PieRing } from './viz';
 import { DayChain, JourneyPath } from './Journey';
 import { Together } from './Together';
+import { Community } from '../components/Community';
 
 const WD1 = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const short = (d: string) => parse(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -315,9 +316,15 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
   // Members: the group goal, plus who is taking part (men/women, ages). Nothing more.
   if (!isAdmin) return <div className="stack tight">{together}{genderEl}{agesEl}</div>;
 
+  // Admins see the same as members, plus the details below, folded away and marked admin-only.
   return (
     <div className="stack tight">
       {together}
+      {genderEl}
+      {agesEl}
+      <details className="v-admin">
+        <summary><span aria-hidden="true">🔒</span><span className="grow">Admin only · participation and members</span><Icon name="chev" /></summary>
+        <div className="stack tight">
       <div className="v-bento">
         <div className="v-tile tone">
           <span className="ic"><Icon name="users" /></span>
@@ -357,9 +364,6 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
         </div>
       </div>
 
-      {genderEl}
-      {agesEl}
-
       {isAdmin && ov?.places?.length ? (
         <div className="v-panel">
           <h3>Where everyone is</h3>
@@ -369,6 +373,9 @@ export function Overview({ c, refreshKey }: { c: Challenge; refreshKey: number }
       ) : null}
 
       {isAdmin && !g && ov ? <p className="small muted" style={{ textAlign: 'center' }}>Men/women and age split show once 5 or more people join.</p> : null}
+      <Community c={c} refreshKey={refreshKey} />
+        </div>
+      </details>
     </div>
   );
 }

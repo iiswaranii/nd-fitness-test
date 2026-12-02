@@ -732,3 +732,14 @@ details.v-settings > .stack { margin-top: 16px; }
 .v-ann .who .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .v-ann .acts { margin-left: auto; display: flex; gap: 6px; }
 .v-ann .acts button { border: 0; border-radius: 99px; padding: 6px 12px; font-size: 12.5px; font-weight: 800; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+
+/* Admin-only details on the Everyone tab */
+details.v-admin { border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow); padding: 0; }
+details.v-admin > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 14px 16px; font-weight: 800; font-size: 14px; color: var(--ink-2); }
+details.v-admin > summary::-webkit-details-marker { display: none; }
+details.v-admin > summary .ic { transition: transform .25s var(--ease); width: 18px; height: 18px; }
+details.v-admin[open] > summary .ic { transform: rotate(90deg); }
+details.v-admin > .stack { padding: 0 10px 12px; }
+/* "Who's taking part": its own scroll area, so a long list doesn't push the page */
+.v-members-scroll { max-height: 460px; overflow-y: auto; overscroll-behavior: contain; border-radius: var(--r-lg); -webkit-overflow-scrolling: touch; }
+.list.v-names { max-height: 360px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
