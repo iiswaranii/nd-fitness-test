@@ -17,7 +17,7 @@ import { lookOf } from '../lib/look';
 import type { Activity, Challenge, HabitLog } from '../lib/types';
 import { toneOf } from './palette';
 import { todayPct } from './Rings';
-import { feedApi, forgetCardPhoto, myCardPhoto, QUOTES, uploadCardPhoto, type CardData, type Post } from './feedData';
+import { feedApi, forgetCardPhoto, myCardPhoto, QUOTES, uploadCardPhoto, type CardData, type Post, type Priority } from './feedData';
 import { Card3D, shareCardImage } from './ShareCard';
 
 function cardFor(c: Challenge, acts: Activity[], logs: HabitLog[]): CardData {
@@ -44,7 +44,9 @@ export default function Feed() {
   const load = useCallback(async () => { try { const r = await feedApi.list(); setPosts(r.posts); setReady(r.ready); } catch { setPosts([]); } }, []);
   useEffect(() => { load(); }, [load, challenges.length]);
 
-  const postedToday = !!posts?.some((p) => p.mine && p.day === today());
+  const postedToday = !!posts?.some((p) => p.mine && p.day === today() && p.kind !== 'announcement');
+  const { isAdmin } = useStore();
+  const [announce, setAnnounce] = useState(false);
   const mine = challenges.filter((c) => c.joined && (status(c) === 'active' || status(c) === 'finished'));
   const cheer = async (p: Post) => {
     const on = !p.cheered;
@@ -72,10 +74,20 @@ export default function Feed() {
             </button>
           ) : null}
 
+          {isAdmin ? (
+            <button className="v-ann-cta v-rise" onClick={() => setAnnounce(true)}>
+              <span className="v-bub"><Icon name="bell" /></span>
+              <span className="grow" style={{ minWidth: 0 }}><b>Post an announcement</b><span>Admins only · can be marked important or pinned</span></span>
+              <Icon name="chev" />
+            </button>
+          ) : null}
+
           {!ready ? <p className="small muted" style={{ textAlign: 'center' }}>The feed switches on for everyone after the next app update.</p> : null}
 
           {posts === null ? <div className="v-panel v-skel"><span /><span /><span /></div>
-            : posts.length ? posts.map((p, i) => (
+            : posts.length ? posts.map((p, i) => p.kind === 'announcement' ? (
+              <Announcement key={p.id} p={p} admin={isAdmin} onChange={load} />
+            ) : (
               <article key={p.id} className="v-post v-rise" style={{ animationDelay: `${Math.min(i, 6) * 50}ms` }}>
                 <div className="v-post-h">
                   <Avatar name={p.name} size={38} />
@@ -101,6 +113,7 @@ export default function Feed() {
       </PullToRefresh>
       <Composer open={compose} onClose={() => setCompose(false)} items={mine} posted={postedToday} name={(profile?.full_name || user?.name || 'Me').split(' ')[0]} city={profile?.city ?? null}
         onPosted={() => { setCompose(false); load(); toast('Shared! Your card is in the feed.'); }} />
+      <AnnounceSheet open={announce} onClose={() => setAnnounce(false)} onPosted={() => { setAnnounce(false); load(); toast('Announcement posted'); }} />
     </Page>
   );
 }
@@ -163,6 +176,66 @@ function Composer({ open, onClose, items, posted, name, city, onPosted }: { open
           catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
         }}><Icon name={posted ? 'check' : 'sparkle'} />{posted ? 'Posted today · next post tomorrow' : 'Post to feed'}</Button>
         <Button variant="secondary" onClick={() => shareCardImage(card, name, city, quote).catch(() => toast('Couldn’t make the image. Please try again.'))}><Icon name="download" />Save or share image</Button>
+      </div>
+    </Sheet>
+  );
+}
+
+const PRIO: Record<Priority, { label: string; icon: string; emoji: string }> = {
+  normal: { label: 'Announcement', icon: 'bell', emoji: '📣' },
+  important: { label: 'Important', icon: 'info', emoji: '⭐' },
+  alert: { label: 'Alert', icon: 'alert', emoji: '⚠️' },
+};
+
+/** An admin's message in the feed: looks different from member cards, coloured by how urgent it is. */
+function Announcement({ p, admin, onChange }: { p: Post; admin: boolean; onChange: () => void }) {
+  const toast = useToast();
+  const pr = PRIO[p.priority ?? 'normal'];
+  return (
+    <article className={`v-ann ${p.priority ?? 'normal'}${p.pinned ? ' pinned' : ''} v-rise`}>
+      <div className="hd">
+        <span className="badge"><span aria-hidden="true">{pr.emoji}</span>{pr.label}</span>
+        {p.pinned ? <span className="pin">📌 Pinned</span> : null}
+      </div>
+      <p className="body">{p.body}</p>
+      <div className="ft">
+        <span className="who"><span className="dot" />From the admins · {p.name} · {ago(p.created_at)}</span>
+        {admin ? (
+          <span className="acts">
+            <button onClick={async () => { try { await feedApi.setPinned(p, !p.pinned); onChange(); toast(p.pinned ? 'Unpinned' : 'Pinned to the top'); } catch (e) { toast(friendlyError(e)); } }}>{p.pinned ? 'Unpin' : 'Pin'}</button>
+            <button onClick={async () => { try { await feedApi.remove(p); onChange(); toast('Announcement removed'); } catch (e) { toast(friendlyError(e)); } }}>Delete</button>
+          </span>
+        ) : null}
+      </div>
+    </article>
+  );
+}
+
+function AnnounceSheet({ open, onClose, onPosted }: { open: boolean; onClose: () => void; onPosted: () => void }) {
+  const toast = useToast();
+  const [body, setBody] = useState('');
+  const [prio, setPrio] = useState<Priority>('normal');
+  const [pin, setPin] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Sheet open={open} onClose={onClose} label="Post an announcement">
+      <div className="stack">
+        <h2 className="h1" style={{ fontSize: 24 }}>Post an announcement</h2>
+        <textarea className="input" rows={5} maxLength={800} value={body} onChange={(e) => setBody(e.target.value)} placeholder="The next challenge starts on Monday. Join from the Challenges tab!" style={{ resize: 'vertical', minHeight: 120 }} />
+        <span className="small muted" style={{ textAlign: 'right', marginTop: -8 }}>{body.length}/800</span>
+        <div className="stack tight"><span className="small muted strong">How important is it?</span>
+          <div className="v-opts">{(Object.keys(PRIO) as Priority[]).map((k) => <button key={k} className="v-opt" aria-pressed={prio === k} onClick={() => setPrio(k)}>{PRIO[k].emoji} {PRIO[k].label}</button>)}</div>
+        </div>
+        <button className="v-switch" role="switch" aria-checked={pin} onClick={() => setPin(!pin)}>
+          <span style={{ minWidth: 0 }}><span className="strong" style={{ display: 'block' }}>📌 Pin to the top</span><span className="small muted">Stays above everything else until you unpin it.</span></span>
+          <span className="knob" aria-hidden="true" />
+        </button>
+        {body.trim() ? <Announcement p={{ id: 'preview', user_id: '', name: 'You', city: null, challenge_id: null, day: today(), kind: 'announcement', quote: 0, card: null as unknown as CardData, body, priority: prio, pinned: pin, created_at: new Date().toISOString(), cheers: 0, cheered: false, mine: true }} admin={false} onChange={() => {}} /> : null}
+        <Button loading={busy} onClick={async () => {
+          setBusy(true);
+          try { await feedApi.announce({ body, priority: prio, pinned: pin }); setBody(''); setPrio('normal'); setPin(false); onPosted(); }
+          catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
+        }}><Icon name="bell" />Post announcement</Button>
       </div>
     </Sheet>
   );

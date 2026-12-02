@@ -36,8 +36,11 @@ export type CardData = {
 };
 export type Post = {
   id: string; user_id: string; name: string; city: string | null; challenge_id: string | null; day: string;
-  kind: 'progress' | 'finished'; quote: number; card: CardData; created_at: string; cheers: number; cheered: boolean; mine: boolean;
+  kind: 'progress' | 'finished' | 'announcement'; quote: number; card: CardData; created_at: string; cheers: number; cheered: boolean; mine: boolean;
+  /** Announcements (admins only): text, how urgent, and pinned to the top. */
+  body?: string | null; priority?: Priority; pinned?: boolean;
 };
+export type Priority = 'normal' | 'important' | 'alert';
 
 const LOCAL = 'ndf-feed-v1';
 const local = (): Post[] => { try { return JSON.parse(localStorage.getItem(LOCAL) || '[]'); } catch { return []; } };
@@ -67,7 +70,14 @@ function samplePosts(): Post[] {
     card: { title, tone, icon, day, days, value, target, unit, pct: Math.min(100, (value / target) * 100), today: done ? 100 : [100, 80, 100, 0, 100, 100, 60, 45][i], streak: [5, 0, 9, 0, 6, 21, 3, 0][i], done,
       ...(PHOTOS[i] ? { photo: `${import.meta.env.BASE_URL}samples/${PHOTOS[i]}` } : {}) },
     created_at: new Date(Date.now() - (i * 2 + 1) * 3600e3).toISOString(), cheers: [24, 18, 41, 63, 9, 88, 12, 7][i], cheered: false, mine: false,
-  }));
+  } as Post)).concat([
+    { id: 'sample-ann-0', user_id: 'sample-admin', name: 'Admin', city: null, challenge_id: null, day: today(), kind: 'announcement', quote: 0, card: null as unknown as CardData,
+      body: 'Week 2 of the Hydration challenge starts today! Keep a bottle with you and log every glass. 💧', priority: 'important', pinned: true,
+      created_at: new Date(Date.now() - 20 * 3600e3).toISOString(), cheers: 0, cheered: false, mine: false },
+    { id: 'sample-ann-1', user_id: 'sample-admin', name: 'Admin', city: null, challenge_id: null, day: today(), kind: 'announcement', quote: 0, card: null as unknown as CardData,
+      body: 'Heavy fog tomorrow morning in Punjab. Please walk indoors or later in the day and stay safe.', priority: 'alert', pinned: false,
+      created_at: new Date(Date.now() - 4.5 * 3600e3).toISOString(), cheers: 0, cheered: false, mine: false },
+  ]);
 }
 
 export const feedApi = {
@@ -81,7 +91,7 @@ export const feedApi = {
     } else posts = local().filter((p) => Date.parse(p.created_at) > sixMonths()).map((p) => ({ ...p, mine: p.user_id === me }));
     const cheered = new Set<string>(JSON.parse(localStorage.getItem('ndf-feed-cheers') || '[]'));
     const extra = samplesOn() ? samplePosts().map((p) => ({ ...p, cheered: cheered.has(p.id), cheers: p.cheers + (cheered.has(p.id) ? 1 : 0) })) : [];
-    return { posts: [...posts, ...extra].sort((a, b) => b.created_at.localeCompare(a.created_at)), ready };
+    return { posts: [...posts, ...extra].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.created_at.localeCompare(a.created_at)), ready };
   },
   async post(p: { challenge_id: string | null; kind: Post['kind']; quote: number; card: CardData }): Promise<void> {
     const u = await auth.currentUser();
@@ -96,10 +106,31 @@ export const feedApi = {
       return;
     }
     const all = local();
-    if (all.some((x) => x.user_id === u.id && x.day === today())) throw new Error('You’ve already shared a card today. Come back tomorrow!');
+    if (all.some((x) => x.user_id === u.id && x.day === today() && x.kind !== 'announcement')) throw new Error('You’ve already shared a card today. Come back tomorrow!');
     const prof = await auth.getProfile(u.id);
     all.unshift({ id: `p${Date.now()}`, user_id: u.id, name: (prof?.full_name || 'You').split(' ')[0], city: prof?.city ?? null, challenge_id: p.challenge_id, day: today(), kind: p.kind, quote: p.quote, card: p.card, created_at: new Date().toISOString(), cheers: 0, cheered: false, mine: true });
     saveLocal(all);
+  },
+  /** Admins: post an announcement (any number a day). */
+  async announce(a: { body: string; priority: Priority; pinned: boolean }): Promise<void> {
+    const u = await auth.currentUser();
+    if (!u) throw new Error('Please log in again.');
+    const body = a.body.trim().slice(0, 800);
+    if (!body) throw new Error('Write a message first.');
+    if (supabase) {
+      const { error } = await supabase.from('posts').insert({ user_id: u.id, day: today(), kind: 'announcement', body, priority: a.priority, pinned: a.pinned });
+      if (error) throw /posts|column/i.test(error.message) && /exist|schema cache/i.test(error.message) ? new Error('The feed switches on after the next database update.') : error;
+      return;
+    }
+    const all = local();
+    const prof = await auth.getProfile(u.id);
+    all.unshift({ id: `a${Date.now()}`, user_id: u.id, name: (prof?.full_name || 'Admin').split(' ')[0], city: prof?.city ?? null, challenge_id: null, day: today(), kind: 'announcement', quote: 0, card: null as unknown as CardData, body, priority: a.priority, pinned: a.pinned, created_at: new Date().toISOString(), cheers: 0, cheered: false, mine: true });
+    saveLocal(all);
+  },
+  async setPinned(post: Post, on: boolean): Promise<void> {
+    if (post.id.startsWith('sample-')) throw new Error('This is a sample post, so it can’t be changed.');
+    if (supabase) { const { error } = await supabase.from('posts').update({ pinned: on }).eq('id', Number(post.id)); if (error) throw error; return; }
+    const all = local(); const x = all.find((y) => y.id === post.id); if (x) { x.pinned = on; saveLocal(all); }
   },
   async cheer(post: Post, on: boolean): Promise<void> {
     if (post.id.startsWith('sample-post-')) {
@@ -121,6 +152,7 @@ export const feedApi = {
     if (x) { x.cheered = on; x.cheers = Math.max(0, x.cheers + (on ? 1 : -1)); saveLocal(all); }
   },
   async remove(post: Post): Promise<void> {
+    if (post.id.startsWith('sample-')) throw new Error('This is a sample post, so it can’t be changed.');
     if (supabase) { const { error } = await supabase.from('posts').delete().eq('id', Number(post.id)); if (error) throw error; return; }
     saveLocal(local().filter((x) => x.id !== post.id));
   },
