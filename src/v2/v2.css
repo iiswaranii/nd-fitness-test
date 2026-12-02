@@ -743,3 +743,25 @@ details.v-admin > .stack { padding: 0 10px 12px; }
 /* "Who's taking part": its own scroll area, so a long list doesn't push the page */
 .v-members-scroll { max-height: 460px; overflow-y: auto; overscroll-behavior: contain; border-radius: var(--r-lg); -webkit-overflow-scrolling: touch; }
 .list.v-names { max-height: 360px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+/* Coming back to a page: show it straight away, no entrance animations */
+.v-back .v-rise, .v-back .screen-enter, .v-back .v-cal button, .v-back .v-miles > div, .v-back .v-coach li { animation: none !important; }
+.screen { will-change: auto; }
+
+/* Coming soon / first-time encouragement */
+.v-soon { border-radius: var(--r-xl); padding: 22px 18px 18px; color: #3A1A08; display: grid; gap: 8px; text-align: center; position: relative; overflow: hidden;
+  background: radial-gradient(circle at 50% -10%, #FFF3C4, transparent 60%), linear-gradient(160deg, #FFE1C2, #FFD0DC 55%, #E9D6FF); }
+.v-soon .art { display: flex; justify-content: center; gap: 14px; font-size: 34px; margin-bottom: 4px; }
+.v-soon .art span { display: inline-block; animation: v-bob 2.8s ease-in-out infinite; }
+.v-soon .art span:nth-child(2) { animation-delay: .35s; } .v-soon .art span:nth-child(3) { animation-delay: .7s; } .v-soon .art span:nth-child(4) { animation-delay: 1.05s; }
+.v-soon .k { font-size: 11.5px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: #B4235A; }
+.v-soon h2 { margin: 0; font: 700 23px/1.2 var(--font-d); }
+.v-soon p { margin: 0; font-size: 14px; line-height: 1.5; font-weight: 600; opacity: .85; }
+.v-soon .q { font: italic 700 14.5px/1.4 var(--font-d); opacity: 1; margin-top: 4px; }
+.v-soon .tips { display: grid; gap: 8px; text-align: left; margin-top: 6px; }
+.v-soon .tips b { font-size: 12px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: #8A2B4A; }
+.v-soon .tip { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 14px; background: rgba(255,255,255,.65); font-size: 13.5px; font-weight: 700; line-height: 1.35; border: 0; color: inherit; text-align: left; width: 100%; }
+.v-soon .tip > span { font-size: 20px; }
+.v-soon .btn-tip .ic { margin-left: auto; width: 16px; height: 16px; flex: none; }
+.v-soon.small { padding: 18px 16px 16px; }
+.v-soon.small h2 { font-size: 19px; }

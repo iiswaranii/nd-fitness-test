@@ -59,12 +59,21 @@ export function MeDashboard() {
         </div>
       </section>
 
+      {y.activeDays === 0 ? (
+        <div className="v-soon small v-rise">
+          <span className="k">Your story starts here</span>
+          <h2>Every day you show up will light up this page</h2>
+          <p>Join a challenge, tick off your first day, and watch your year fill with colour.</p>
+          <p className="q">“The best time to start was yesterday. The next best time is today.”</p>
+        </div>
+      ) : (
       <div className="v-panel v-rise" style={{ animationDelay: '.1s' }}>
         <h3>Active days each month</h3>
         <p className="sub">Every bar is a month you kept going</p>
         <Columns height={130} color="var(--sun)" highlight={11}
           rows={y.months.map(({ m }, i) => ({ label: MON[m].slice(0, 1), value: y.perMonth[i], title: `${MON[m]}: ${y.perMonth[i]} active days` }))} />
       </div>
+      )}
 
       <button className="v-switch" onClick={() => nav('/results')}>
         <span className="v-bub" style={{ ['--tc' as string]: 'var(--gold)' }}><Icon name="podium" /></span>

@@ -12,7 +12,7 @@ import { useStore } from '../lib/store';
 import { useSession } from '../lib/session';
 import { friendlyError } from '../lib/errors';
 import { addDays, ago, today } from '../lib/dates';
-import { dayOf, progress, status, totalDays, unitOf } from '../lib/progress';
+import { canJoin, dayOf, progress, status, totalDays, unitOf } from '../lib/progress';
 import { lookOf } from '../lib/look';
 import type { Activity, Challenge, HabitLog } from '../lib/types';
 import { toneOf } from './palette';
@@ -104,8 +104,9 @@ export default function Feed() {
                 </div>
               </article>
             )) : (
-              <EmptyState icon="sparkle" title="Be the first to share" text="Share your progress card and inspire everyone in the challenge.">
-                {mine.length ? null : <Button style={{ width: 'auto' }} onClick={() => nav('/challenges?tab=open')}>Join a challenge</Button>}
+              <EmptyState icon="sparkle" title={mine.length ? 'Be the first to share' : 'The feed fills up once a challenge starts'}
+                text={mine.length ? 'Make your card and inspire everyone in the challenge.' : 'Members share their progress cards here and cheer each other on. When you join a challenge, you can share yours too.'}>
+                {mine.length || !challenges.some((c) => !c.joined && canJoin(c)) ? null : <Button style={{ width: 'auto' }} onClick={() => nav('/challenges?tab=open')}>Join a challenge</Button>}
               </EmptyState>
             )}
           {posts?.length ? <p className="small muted" style={{ textAlign: 'center' }}>Posts from the last 6 months</p> : null}

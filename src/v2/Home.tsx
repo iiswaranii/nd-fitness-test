@@ -99,7 +99,7 @@ export default function Home() {
 
           {active.length ? <RingCards items={[...exercise, ...habits]} /> : null}
 
-          {noDob ? (
+          {noDob && (active.length || openN || isAdmin) ? (
             <button className="card row" style={{ gap: 12, textAlign: 'left', width: '100%' }} onClick={() => nav('/profile')}>
               <span className="sp" style={{ ['--c' as string]: 'var(--run)' }}><Icon name="cal" /></span>
               <span className="grow" style={{ minWidth: 0 }}><span className="strong" style={{ display: 'block' }}>Add your birthday</span><span className="small muted">Some challenges are for certain age groups. It stays private.</span></span>
@@ -128,10 +128,11 @@ export default function Home() {
                 <Button style={{ width: 'auto' }} onClick={() => nav('/admin/new')}>Create a challenge</Button>
               </EmptyState>
             ) : (
-              <EmptyState icon="trophy" title={openN ? 'Ready when you are' : 'New challenges are coming soon'}
-                text={openN ? 'Join a challenge and your daily check-in shows up right here.' : 'Your admins are planning the next one. We’ll let you know the moment it opens.'}>
-                {openN ? <Button style={{ width: 'auto' }} onClick={() => nav('/challenges?tab=open')}>Find a challenge</Button> : null}
-              </EmptyState>
+              openN ? (
+                <EmptyState icon="trophy" title="Ready when you are" text="Join a challenge and your daily check-in shows up right here.">
+                  <Button style={{ width: 'auto' }} onClick={() => nav('/challenges?tab=open')}>Find a challenge</Button>
+                </EmptyState>
+              ) : <ComingSoon onBirthday={noDob ? () => nav('/profile') : undefined} />
             )
           ) : null}
 
@@ -228,5 +229,33 @@ function ExerciseCard({ c, onStrava, onManual }: { c: Challenge; onStrava: () =>
         <span className="open">Progress<Icon name="chev" /></span>
       </button>
     </div>
+  );
+}
+
+const WAIT_TIPS = [
+  { e: '💧', t: 'Drink a glass of water now. Your first win of the day!' },
+  { e: '🚶', t: 'A 10-minute walk after a meal is a great warm-up for the next challenge.' },
+  { e: '🌅', t: 'Try waking 15 minutes earlier tomorrow and enjoy a calm start.' },
+  { e: '🧘', t: 'Three slow, deep breaths. That’s a habit already started.' },
+  { e: '🍎', t: 'Swap one snack for a fruit today. Small swaps add up.' },
+];
+
+/** When there's no challenge to join yet: a warm "coming soon" with something small to do meanwhile. */
+function ComingSoon({ onBirthday }: { onBirthday?: () => void }) {
+  const n = Math.floor(Date.now() / 864e5);
+  const tips = [WAIT_TIPS[n % WAIT_TIPS.length], WAIT_TIPS[(n + 2) % WAIT_TIPS.length]];
+  return (
+    <section className="v-soon v-rise">
+      <div className="art" aria-hidden="true"><span>👟</span><span>💧</span><span>🌅</span><span>🧘</span></div>
+      <span className="k">Coming soon</span>
+      <h2>Something good is on its way</h2>
+      <p>Your admins are preparing the next challenge for the sangat. Lace up, fill your bottle, and we’ll tell you the moment it opens.</p>
+      <div className="tips">
+        <b>While you wait</b>
+        {tips.map((x) => <div key={x.t} className="tip"><span aria-hidden="true">{x.e}</span>{x.t}</div>)}
+        {onBirthday ? <button className="tip btn-tip" onClick={onBirthday}><span aria-hidden="true">🎂</span>Add your birthday so the right challenges reach you<Icon name="chev" /></button> : null}
+      </div>
+      <p className="q">“Small steps every day add up to big changes.”</p>
+    </section>
   );
 }

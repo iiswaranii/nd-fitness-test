@@ -60,7 +60,7 @@ export function StatChart({ c, p }: { c: Challenge; p: Progress }) {
   const ticks = [0, .25, .5, .75, 1].map((f) => top * f);
   const last = vals.length - 1;
   const i = sel ?? last;
-  const labelIdx = vals.length <= 8 ? vals.map((_, k) => k) : [0, Math.round(last / 3), Math.round((2 * last) / 3), last];
+  const labelIdx = [...new Set(last < 4 ? [0, last] : last < 9 ? [0, Math.round(last / 2), last] : [0, Math.round(last / 3), Math.round((2 * last) / 3), last])];
 
   const pick = (clientX: number) => {
     const r = box.current!.getBoundingClientRect();

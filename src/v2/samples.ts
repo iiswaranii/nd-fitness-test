@@ -8,7 +8,7 @@ import type { DataApi, Overview } from '../lib/data';
 import type { Activity, Challenge, HabitLog, Participant } from '../lib/types';
 
 const ON = 'ndf-samples';
-const KEY = 'ndf-samples-mine-v1';
+const KEY = 'ndf-samples-mine-v2';
 /** The app owner's account sees sample challenges until he switches them off. */
 const OWNER = ['swaran2596@gmail.com'];
 let ownerSignedIn = false;
@@ -39,6 +39,13 @@ function defs(): SampleDef[] {
     c('junk', -5, 30, { title: 'No Junk Food Month', habit_key: 'no-junk', n: 540, skill: .7 }),
     c('walk', -12, 30, { title: '100 km in November', category: 'activity', sport: 'walk', metric: 'distance', unit: 'km', target: 100, n: 1480, skill: .7 }),
     c('ride', 4, 21, { title: 'Ride 300 km', category: 'activity', sport: 'ride', metric: 'distance', unit: 'km', target: 300, n: 210, join: false, skill: .6 }),
+    c('run', -8, 21, { title: 'Run 60 km in 3 weeks', category: 'activity', sport: 'run', metric: 'distance', unit: 'km', target: 60, n: 420, skill: .6 }),
+    c('cycle', -10, 30, { title: 'Cycle 400 km', category: 'activity', sport: 'ride', metric: 'distance', unit: 'km', target: 400, n: 260, skill: .65 }),
+    c('steps10k', -9, 21, { title: '10,000 Steps a Day', habit_key: 'steps', daily_target: 10000, n: 1100, skill: .7 }),
+    c('sleepnow', -7, 21, { title: 'Early to Bed', habit_key: 'sleep-early', n: 520, skill: .6 }),
+    c('yoga', -11, 21, { title: 'Morning Yoga', habit_key: 'yoga', daily_target: 20, n: 380, skill: .7 }),
+    c('prayer', -6, 21, { title: 'Daily Morning Prayer', habit_key: 'morning-prayer', n: 990, skill: .8 }),
+    c('screen', -4, 14, { title: 'Less Screen Time', habit_key: 'screen-time', daily_target: 120, n: 310, skill: .55 }),
     c('steps', -60, 21, { title: 'October Steps', habit_key: 'steps', daily_target: 8000, n: 930, skill: .75 }),
     c('diwali', -45, 14, { title: 'Diwali 50 km Walk', category: 'activity', sport: 'walk', metric: 'distance', unit: 'km', target: 50, n: 1120, skill: .7 }),
     c('sleep', -100, 21, { title: 'Sleep by 10:30', habit_key: 'sleep-early', daily_target: 630, n: 640, skill: .7 }),
@@ -74,6 +81,8 @@ function goodValue(d: SampleDef, ok: boolean): number {
     case 'water': return ok ? 3000 : 1750;
     case 'amrit-vela': return ok ? 260 : 330;
     case 'sleep-early': return ok ? 615 : 720;
+    case 'yoga': return ok ? 20 + Math.round(Math.random() * 15) : 8;
+    case 'screen-time': return ok ? 90 : 190;
     case 'steps': return ok ? 8000 + Math.round(Math.random() * 3000) : 5200;
     default: return ok ? 1 : 0;
   }
@@ -91,7 +100,7 @@ function mine(): Mine {
     const end = d.end_date < day(0) ? d.end_date : day(-1);
     if (d.start_date > end) continue;
     span(d.start_date, end).forEach((dd, k) => {
-      if (d.category === 'activity') { if (r() < .75) m.acts.push({ id: `${d.id}-me-${k}`, sport: d.sport!, name: 'Morning Walk', date: dd, time: '06:15', km: +(3 + r() * 4).toFixed(2), moving_s: 2400 + Math.round(r() * 1800), elapsed_s: 0, elev_m: null, source: 'link' }); }
+      if (d.category === 'activity') { if (r() < .75) { const ride = d.sport === 'ride', run = d.sport === 'run'; const km = +(ride ? 10 + r() * 18 : run ? 2.5 + r() * 4 : 3 + r() * 4).toFixed(2); m.acts.push({ id: `${d.id}-me-${k}`, sport: d.sport!, name: ride ? 'Evening Ride' : run ? 'Morning Run' : 'Morning Walk', date: dd, time: '06:15', km, moving_s: Math.round(km * (ride ? 170 : run ? 360 : 640)), elapsed_s: 0, elev_m: null, source: 'link' }); } }
       else if (r() < .85) m.logs.push({ challenge_id: d.id, date: dd, value: goodValue(d, r() < .82), entries: [] });
     });
   }

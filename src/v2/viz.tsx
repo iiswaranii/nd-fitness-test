@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { cameBack } from './navdir';
 
 /** Animates a number from 0 (or its last value) to `to` when it first shows and whenever it changes. */
 export function useCountUp(to: number, ms = 900): number {
-  const [v, setV] = useState(0);
-  const from = useRef(0);
+  const [v, setV] = useState(() => (cameBack() ? to : 0));
+  const from = useRef(cameBack() ? to : 0);
   useEffect(() => {
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) { setV(to); from.current = to; return; }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || from.current === to) { setV(to); from.current = to; return; }
     const a = from.current, t0 = performance.now();
     let raf = 0;
     const step = (t: number) => {
@@ -20,15 +20,35 @@ export function useCountUp(to: number, ms = 900): number {
   return v;
 }
 
+/**
+ * A number that counts up. It writes straight to the page instead of re-rendering React 60 times a second,
+ * so a screen full of numbers stays smooth while it slides in.
+ */
 export function Num({ value, decimals = 0, suffix = '' }: { value: number; decimals?: number; suffix?: string }) {
-  const v = useCountUp(value);
-  return <>{v.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}{suffix}</>;
+  const ref = useRef<HTMLSpanElement>(null);
+  const from = useRef(cameBack() ? value : 0);
+  const f = (x: number) => x.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const a = from.current, b = value;
+    if (a === b || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = f(b); from.current = b; return; }
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = f(a + (b - a) * e);
+      if (k < 1) raf = requestAnimationFrame(step); else from.current = b;
+    };
+    raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); from.current = b; };
+  }, [value, decimals, suffix]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <span ref={ref}>{f(from.current)}</span>;
 }
 
 /** Becomes true once the element scrolls into view, so charts animate when you reach them. */
 export function useInView<T extends Element>(): [React.RefObject<T | null>, boolean] {
   const ref = useRef<T>(null);
-  const [seen, setSeen] = useState(false);
+  const [seen, setSeen] = useState(() => cameBack());
   useEffect(() => {
     const el = ref.current;
     if (!el || seen) return;
