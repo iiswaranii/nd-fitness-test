@@ -103,7 +103,7 @@ export default function Feed() {
           {posts?.length ? <p className="small muted" style={{ textAlign: 'center' }}>Posts from the last 6 months</p> : null}
         </div>
       </PullToRefresh>
-      <CardMaker open={compose} onClose={() => setCompose(false)} items={mine} onPosted={load} />
+      <CardMaker open={compose} onClose={() => { setCompose(false); load(); }} items={mine} onPosted={load} />
       <AnnounceSheet open={announce} onClose={() => setAnnounce(false)} onPosted={() => { setAnnounce(false); load(); toast('Announcement posted'); }} />
     </Page>
   );

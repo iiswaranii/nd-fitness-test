@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Sheet } from '../components/Sheet';
+import { FullPage } from '../components/FullPage';
 import { Button } from '../components/Form';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
@@ -50,7 +50,14 @@ const lineFor = (c: Challenge | undefined, on: string) => ((c?.title.length ?? 3
  * Make a card: preview, your photo, one line, then post it or save the picture.
  * `items` are the challenges to choose from (only ones with progress); `start` picks one; `on` is the day.
  */
-export function CardMaker({ open, onClose, items, start, on = today(), onPosted }: {
+export function CardMaker(props: { open: boolean; onClose: () => void; items: Challenge[]; start?: string; on?: string; onPosted?: () => void }) {
+  // A full-screen page, built fresh every time it opens; closing it refreshes the page underneath.
+  const { reload } = useStore();
+  if (!props.open) return null;
+  return <CardMakerPage {...props} onClose={() => { props.onClose(); reload().catch(() => {}); }} />;
+}
+
+function CardMakerPage({ onClose, items, start, on = today(), onPosted }: {
   open: boolean; onClose: () => void; items: Challenge[]; start?: string; on?: string; onPosted?: () => void;
 }) {
   const toast = useToast();
@@ -77,8 +84,8 @@ export function CardMaker({ open, onClose, items, start, on = today(), onPosted 
 
   const all = cid === 'all' && items.length > 1 && on === today();
   const c = items.find((x) => x.id === cid) ?? items[0];
-  useEffect(() => { if (open) { setCid(start); setQuote(lineFor(items.find((x) => x.id === start) ?? items[0], on)); } }, [open, start]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (open) feedApi.list().then((r) => setPosted(r.posts.some((p) => p.mine && p.day === today() && p.kind !== 'announcement'))).catch(() => {}); }, [open]);
+  useEffect(() => { setCid(start); setQuote(lineFor(items.find((x) => x.id === start) ?? items[0], on)); }, [start]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { feedApi.list().then((r) => setPosted(r.posts.some((p) => p.mine && p.day === today() && p.kind !== 'announcement'))).catch(() => {}); }, []);
 
   const card = useMemo<CardData | null>(() => {
     if (!c) return null;
@@ -104,12 +111,8 @@ export function CardMaker({ open, onClose, items, start, on = today(), onPosted 
   }
 
   return (
-    <Sheet open={open} onClose={onClose} label="Your card">
+    <FullPage title="Your card" eyebrow={on === today() ? 'Today' : parse(on).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })} onClose={onClose}>
       <div className="stack">
-        <div>
-          <p className="eyebrow">{on === today() ? 'Today' : parse(on).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}</p>
-          <h2 className="h1" style={{ fontSize: 24 }}>Your card</h2>
-        </div>
 
         {items.length > 1 ? (
           <div className="v-opts">
@@ -179,6 +182,6 @@ export function CardMaker({ open, onClose, items, start, on = today(), onPosted 
         </div>
         <p className="small muted" style={{ margin: 0, textAlign: 'center' }}>One post a day · download or share as many as you like</p>
       </div>
-    </Sheet>
+    </FullPage>
   );
 }
