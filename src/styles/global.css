@@ -571,8 +571,10 @@ select.input { padding-right: 36px; background-image: linear-gradient(45deg, tra
 
 /* =================== every phone shape =================== */
 /* A little breathing room under the status bar / notch / camera on every phone. */
-.screen { padding-top: calc(var(--sat) + 12px); }
-.page { padding-top: calc(var(--sat) + 12px); }
+/* iOS 26 draws a soft blur band just under the status bar in Home Screen apps; anything inside it looks
+   smudged. On phones with a status-bar inset, start the page below that band (no change where --sat is 0). */
+.screen { padding-top: calc(var(--sat) + 12px + min(var(--sat), 24px)); }
+.page { padding-top: calc(var(--sat) + 12px + min(var(--sat), 24px)); }
 
 /* Narrow cover screens (Galaxy Z Fold outer screen, small Androids). */
 @media (max-width: 340px) {
