@@ -7,7 +7,7 @@ import { useSession } from '../lib/session';
 import { addDays, parse, today } from '../lib/dates';
 import { progress, status } from '../lib/progress';
 import { Columns, Num } from './viz';
-import { samplesOn, setSamples } from './samples';
+import { isOwner, samplesOn, setSamples } from './samples';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -81,7 +81,7 @@ export function MeDashboard() {
         <Icon name="chev" />
       </button>
 
-      {isAdmin ? (
+      {isOwner() ? (
         <button className="v-switch" role="switch" aria-checked={sampleOn}
           onClick={async () => { const v = !sampleOn; setSamples(v); setSampleOn(v); await reload(); }}>
           <span className="v-bub" style={{ ['--tc' as string]: 'var(--sun)' }}><Icon name="sparkle" /></span>

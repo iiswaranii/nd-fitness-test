@@ -785,3 +785,46 @@ span.v-num { font: inherit !important; letter-spacing: inherit !important; color
 .v-card-cta span span { font-size: 12px; font-weight: 600; opacity: .9; }
 .v-card-cta.sm { padding: 9px 12px; margin-top: 10px; }
 .v-card-cta.sm .v-bub { width: 32px; height: 32px; border-radius: 10px; }
+
+/* Dark theme v2: neutral near-black, tinted cards instead of muddy pastels, softer bright panels */
+
+:root[data-theme="dark"] { --bg: #0C0C0F; --surface: #17171C; --surface-2: #222228; --ink: #F4F2EF; --ink-2: #D2CEC9; --muted: #8E8A93;
+  --track: rgba(255,255,255,.08); --tw: rgba(255,255,255,.07); --road: rgba(255,255,255,.12); --road-dash: rgba(255,255,255,.2);
+  --shadow: 0 0 0 1px rgba(255,255,255,.06); }
+:root[data-theme="dark"] .t-lime, :root[data-theme="dark"] .t-coral, :root[data-theme="dark"] .t-sky, :root[data-theme="dark"] .t-aqua, :root[data-theme="dark"] .t-lavender, :root[data-theme="dark"] .t-sun, :root[data-theme="dark"] .t-peach, :root[data-theme="dark"] .t-rose, :root[data-theme="dark"] .t-violet, :root[data-theme="dark"] .t-mint, :root[data-theme="dark"] .t-sand { --tb: color-mix(in srgb, var(--tc) 16%, #17171C); --ti: #F4F2EF; }
+:root[data-theme="dark"] .v-coach { background: linear-gradient(150deg, color-mix(in srgb, var(--tc) 62%, #0C0C0F), color-mix(in srgb, var(--tc) 28%, #0C0C0F)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent); }
+:root[data-theme="dark"] .v-together { background: radial-gradient(circle at 85% 0, rgba(255,255,255,.1), transparent 45%), linear-gradient(160deg, color-mix(in srgb, var(--tc) 60%, #0C0C0F), color-mix(in srgb, var(--tc) 22%, #0C0C0F)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent); }
+:root[data-theme="dark"] .v-schart { background: #141418; box-shadow: 0 0 0 1px rgba(255,255,255,.07); }
+:root[data-theme="dark"] .v-funfact, :root[data-theme="dark"] .v-soon { color: #FBE9F1; background: radial-gradient(circle at 100% 0, rgba(255,200,120,.16), transparent 55%), linear-gradient(135deg, #3A2130, #2C2140 60%, #1E2238); box-shadow: 0 0 0 1px rgba(255,140,180,.18); }
+:root[data-theme="dark"] .v-funfact .k, :root[data-theme="dark"] .v-funfact .ft, :root[data-theme="dark"] .v-soon .k, :root[data-theme="dark"] .v-soon .tips b { color: #FF9CC2; }
+:root[data-theme="dark"] .v-soon .tip { background: rgba(255,255,255,.07); }
+:root[data-theme="dark"] .v-wd.on { background: #F4F2EF; }
+:root[data-theme="dark"] .v-center[aria-current="page"] .v-center-btn { background: var(--sun); box-shadow: 0 0 0 5px var(--surface), 0 0 0 7px color-mix(in srgb, var(--sun) 50%, transparent); }
+:root[data-theme="dark"] .v-cal button.no { background: color-mix(in srgb, var(--no) 26%, transparent); }
+:root[data-theme="dark"] .v-grid-c.off { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.08); }
+:root[data-theme="dark"] .v-ann { --bg: color-mix(in srgb, var(--c) 14%, var(--surface)); }
+:root[data-theme="dark"] .v-ann-cta { background: color-mix(in srgb, #E8336E 10%, var(--surface)); }
+:root[data-theme="dark"] .v-share-cta.done, :root[data-theme="dark"] .v-cm-tool, :root[data-theme="dark"] .v-past button, :root[data-theme="dark"] .v-switch, :root[data-theme="dark"] .v-chip, :root[data-theme="dark"] .v-cheer { background: var(--surface); }
+:root[data-theme="dark"] .v-cheer[aria-pressed="true"] { background: color-mix(in srgb, var(--sun) 22%, var(--surface)); }
+:root[data-theme="dark"] .v-cal-edit { background: var(--surface-2); }
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) { --bg: #0C0C0F; --surface: #17171C; --surface-2: #222228; --ink: #F4F2EF; --ink-2: #D2CEC9; --muted: #8E8A93;
+  --track: rgba(255,255,255,.08); --tw: rgba(255,255,255,.07); --road: rgba(255,255,255,.12); --road-dash: rgba(255,255,255,.2);
+  --shadow: 0 0 0 1px rgba(255,255,255,.06); }
+:root:not([data-theme="light"]) .t-lime, :root:not([data-theme="light"]) .t-coral, :root:not([data-theme="light"]) .t-sky, :root:not([data-theme="light"]) .t-aqua, :root:not([data-theme="light"]) .t-lavender, :root:not([data-theme="light"]) .t-sun, :root:not([data-theme="light"]) .t-peach, :root:not([data-theme="light"]) .t-rose, :root:not([data-theme="light"]) .t-violet, :root:not([data-theme="light"]) .t-mint, :root:not([data-theme="light"]) .t-sand { --tb: color-mix(in srgb, var(--tc) 16%, #17171C); --ti: #F4F2EF; }
+:root:not([data-theme="light"]) .v-coach { background: linear-gradient(150deg, color-mix(in srgb, var(--tc) 62%, #0C0C0F), color-mix(in srgb, var(--tc) 28%, #0C0C0F)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent); }
+:root:not([data-theme="light"]) .v-together { background: radial-gradient(circle at 85% 0, rgba(255,255,255,.1), transparent 45%), linear-gradient(160deg, color-mix(in srgb, var(--tc) 60%, #0C0C0F), color-mix(in srgb, var(--tc) 22%, #0C0C0F)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent); }
+:root:not([data-theme="light"]) .v-schart { background: #141418; box-shadow: 0 0 0 1px rgba(255,255,255,.07); }
+:root:not([data-theme="light"]) .v-funfact, :root:not([data-theme="light"]) .v-soon { color: #FBE9F1; background: radial-gradient(circle at 100% 0, rgba(255,200,120,.16), transparent 55%), linear-gradient(135deg, #3A2130, #2C2140 60%, #1E2238); box-shadow: 0 0 0 1px rgba(255,140,180,.18); }
+:root:not([data-theme="light"]) .v-funfact .k, :root:not([data-theme="light"]) .v-funfact .ft, :root:not([data-theme="light"]) .v-soon .k, :root:not([data-theme="light"]) .v-soon .tips b { color: #FF9CC2; }
+:root:not([data-theme="light"]) .v-soon .tip { background: rgba(255,255,255,.07); }
+:root:not([data-theme="light"]) .v-wd.on { background: #F4F2EF; }
+:root:not([data-theme="light"]) .v-center[aria-current="page"] .v-center-btn { background: var(--sun); box-shadow: 0 0 0 5px var(--surface), 0 0 0 7px color-mix(in srgb, var(--sun) 50%, transparent); }
+:root:not([data-theme="light"]) .v-cal button.no { background: color-mix(in srgb, var(--no) 26%, transparent); }
+:root:not([data-theme="light"]) .v-grid-c.off { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.08); }
+:root:not([data-theme="light"]) .v-ann { --bg: color-mix(in srgb, var(--c) 14%, var(--surface)); }
+:root:not([data-theme="light"]) .v-ann-cta { background: color-mix(in srgb, #E8336E 10%, var(--surface)); }
+:root:not([data-theme="light"]) .v-share-cta.done, :root:not([data-theme="light"]) .v-cm-tool, :root:not([data-theme="light"]) .v-past button, :root:not([data-theme="light"]) .v-switch, :root:not([data-theme="light"]) .v-chip, :root:not([data-theme="light"]) .v-cheer { background: var(--surface); }
+:root:not([data-theme="light"]) .v-cheer[aria-pressed="true"] { background: color-mix(in srgb, var(--sun) 22%, var(--surface)); }
+:root:not([data-theme="light"]) .v-cal-edit { background: var(--surface-2); }
+}

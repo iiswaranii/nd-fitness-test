@@ -29,6 +29,8 @@ export function Sheet({ open, onClose, children, label, dismissible = true }: {
       const atTop = (bodyRef.current?.scrollTop ?? 0) <= 0;
       if (!fromGrab && !atTop) return;
       if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+      // Cards you can tilt, charts you can scrub: touching them never closes the sheet.
+      if ((e.target as HTMLElement).closest('.v-holo, .v-schart, .v-cal, .v-opts, [data-nodrag]')) return;
       const inner = (e.target as HTMLElement).closest('.combo-list, .tbl, .terms-box');
       if (inner && inner.scrollTop > 0) return;
       active = true; startY = e.touches[0].clientY; dy = 0; startT = Date.now();
