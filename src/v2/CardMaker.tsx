@@ -12,9 +12,12 @@ import { lookOf } from '../lib/look';
 import type { Activity, Challenge, HabitLog } from '../lib/types';
 import { toneOf } from './palette';
 import { todayPct } from './Rings';
-import { feedApi, forgetCardPhoto, myCardPhoto, QUOTES, uploadCardPhoto, type CardData } from './feedData';
-import { Card3D, canShareFiles, downloadCardImage, shareCardImage } from './ShareCard';
+import { feedApi, forgetCardPhoto, myCardPhoto, QUOTES, uploadCardPhoto, type CardData, type CardLayout } from './feedData';
+import { Card3D, canShareFiles, downloadCardImage, LAYOUTS, shareCardImage } from './ShareCard';
 import { PhotoCrop } from './PhotoCrop';
+
+const LAY_KEY = 'ndf-card-layout';
+const savedLayout = (): number => { try { const i = LAYOUTS.findIndex((l) => l.id === localStorage.getItem(LAY_KEY)); return i < 0 ? 0 : i; } catch { return 0; } };
 
 // The last photo picked (uncropped), so it can be adjusted again without picking it again.
 let original: string | null = null;
@@ -62,6 +65,14 @@ export function CardMaker({ open, onClose, items, start, on = today(), onPosted 
   const [posted, setPosted] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [crop, setCrop] = useState<string | null>(null);
+  const [li, setLi] = useState(savedLayout);           // which layout
+  const [dir, setDir] = useState<1 | -1>(1);            // which way the last change went (for the slide)
+  const flick = useRef<{ x: number; y: number; t: number } | null>(null);
+  const layout: CardLayout = LAYOUTS[li].id;
+  const go = (d: 1 | -1) => {
+    setDir(d);
+    setLi((i) => { const n = (i + d + LAYOUTS.length) % LAYOUTS.length; try { localStorage.setItem(LAY_KEY, LAYOUTS[n].id); } catch { /* ignore */ } return n; });
+  };
 
   const all = cid === 'all' && items.length > 1 && on === today();
   const c = items.find((x) => x.id === cid) ?? items[0];
@@ -70,7 +81,7 @@ export function CardMaker({ open, onClose, items, start, on = today(), onPosted 
 
   const card = useMemo<CardData | null>(() => {
     if (!c) return null;
-    const extra = photo ? { photo } : {};
+    const extra = { layout, ...(photo ? { photo } : {}) };
     if (all) {
       const parts = items.map((x) => cardFor(x, allActivities, logs, on));
       return {
@@ -80,7 +91,7 @@ export function CardMaker({ open, onClose, items, start, on = today(), onPosted 
       };
     }
     return { ...cardFor(c, allActivities, logs, on), ...extra };
-  }, [c, all, items, allActivities, logs, photo, on]);
+  }, [c, all, items, allActivities, logs, photo, on, layout]);
   if (!c || !card) return null;
 
   return (
@@ -98,7 +109,22 @@ export function CardMaker({ open, onClose, items, start, on = today(), onPosted 
           </div>
         ) : null}
 
-        <Card3D c={card} name={name} city={city} quote={quote} hint />
+        {/* Layouts: the arrows on either side, or a quick sideways flick on the card. (A slow drag still tilts it.) */}
+        <div className="v-lay"
+          onPointerDown={(e) => { flick.current = { x: e.clientX, y: e.clientY, t: performance.now() }; }}
+          onPointerUp={(e) => {
+            const f = flick.current; flick.current = null; if (!f) return;
+            const dx = e.clientX - f.x, dy = e.clientY - f.y;
+            if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && performance.now() - f.t < 350) go(dx < 0 ? 1 : -1);
+          }}>
+          <div key={layout} className={`v-lay-card ${dir > 0 ? 'from-r' : 'from-l'}`}><Card3D c={card} name={name} city={city} quote={quote} hint /></div>
+          <button className="v-lay-btn prev" aria-label="Previous layout" onPointerDown={(e) => e.stopPropagation()} onClick={() => go(-1)}><Icon name="back" /></button>
+          <button className="v-lay-btn next" aria-label="Next layout" onPointerDown={(e) => e.stopPropagation()} onClick={() => go(1)}><Icon name="chev" /></button>
+        </div>
+        <div className="v-lay-dots" role="tablist" aria-label="Card layout">
+          {LAYOUTS.map((l, i) => <button key={l.id} role="tab" aria-selected={i === li} aria-label={l.name} onClick={() => { setDir(i > li ? 1 : -1); setLi(i); try { localStorage.setItem(LAY_KEY, l.id); } catch { /* ignore */ } }} />)}
+          <span>{LAYOUTS[li].name}</span>
+        </div>
 
         <div className="v-cm-tools">
           <button className="v-cm-tool" onClick={() => fileRef.current?.click()} disabled={upl}>

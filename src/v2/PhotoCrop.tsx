@@ -38,8 +38,8 @@ export function PhotoCrop({ src, open, onCancel, onDone }: { src: string | null;
   const sc = cover * z, iw = img ? img.width * sc : 0, ih = img ? img.height * sc : 0;
   const clamp = (p: { x: number; y: number }, zz = z) => {
     const w = img ? img.width * cover * zz : 0, h = img ? img.height * cover * zz : 0;
-    // Bigger than the frame: keep the frame covered. Smaller (zoomed out): it can move anywhere inside the frame.
-    const mx = Math.abs(w - fw) / 2, my = Math.abs(h - fh) / 2;
+    // Free to move, even past the frame's edges; only a little of the photo (48 px) must stay inside, so it can be dragged back.
+    const mx = Math.max(0, (w + fw) / 2 - 48), my = Math.max(0, (h + fh) / 2 - 48);
     return { x: Math.max(-mx, Math.min(mx, p.x)), y: Math.max(-my, Math.min(my, p.y)) };
   };
   const zoomTo = (zz: number) => { const v = Math.max(.3, Math.min(4, zz)); setZ(v); setPos((p) => clamp(p, v)); };
@@ -69,7 +69,7 @@ export function PhotoCrop({ src, open, onCancel, onDone }: { src: string | null;
       <div className="stack">
         <div>
           <h2 className="h1" style={{ fontSize: 24 }}>Fit your photo</h2>
-          <p className="small muted" style={{ margin: '4px 0 0' }}>Drag to move · pinch or slide to zoom in or out</p>
+          <p className="small muted" style={{ margin: '4px 0 0' }}>Drag anywhere · pinch or slide to zoom in or out</p>
         </div>
         <div ref={box} className="v-crop" data-nodrag style={{ height: fh }}
           onPointerDown={(e) => {
@@ -87,7 +87,7 @@ export function PhotoCrop({ src, open, onCancel, onDone }: { src: string | null;
           onPointerUp={(e) => { pts.current.delete(e.pointerId); if (pts.current.size < 2) pinch.current = null; if (!pts.current.size) drag.current = null; }}
           onPointerCancel={(e) => { pts.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
           onWheel={(e) => zoomTo(z * (e.deltaY < 0 ? 1.08 : 1 / 1.08))}>
-          {img && z < 1.001 ? <img className="bg" src={img.src} alt="" draggable={false} /> : null}
+          {img ? <img className="bg" src={img.src} alt="" draggable={false} /> : null}
           {img ? <img src={img.src} alt="" draggable={false} style={{ width: iw, height: ih, transform: `translate(${fw / 2 + pos.x - iw / 2}px, ${fh / 2 + pos.y - ih / 2}px)` }} /> : <div className="v-skel" style={{ padding: 20 }}><span /><span /></div>}
           <div className="grid" aria-hidden="true" />
         </div>
@@ -96,6 +96,7 @@ export function PhotoCrop({ src, open, onCancel, onDone }: { src: string | null;
           <input type="range" min={0.3} max={4} step={0.01} value={z} onChange={(e) => zoomTo(Number(e.target.value))} aria-label="Zoom" />
           <Icon name="plus" />
         </label>
+        <button className="link-btn" style={{ alignSelf: 'center' }} onClick={() => { setZ(1); setPos({ x: 0, y: 0 }); }}>Reset</button>
         <Button loading={busy} disabled={!img} onClick={done}><Icon name="check" />Use this photo</Button>
         <Button variant="ghost" onClick={onCancel}>Cancel</Button>
       </div>

@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ICON_PATHS } from '../components/Icon';
 import appIcon from '../assets/app-icon.svg?raw';
-import type { CardData } from './feedData';
+import type { CardData, CardLayout } from './feedData';
 import { QUOTES } from './feedData';
 
 /**
@@ -43,15 +43,18 @@ function baseSvg(c: CardData, o = { x: 0, y: 0 }, withPhoto = false, u = 'x') {
   const L = (k: number) => `translate(${o.x * k} ${o.y * k})`;
   const stars = Array.from({ length: 26 }, (_, i) => star((i * 137) % W, 40 + ((i * 251) % 420), 3 + (i % 4) * 2, .25 + (i % 3) * .2)).join('');
   const R = 2 * Math.PI * 120;
+  const lay = c.layout ?? 'classic';
+  // The big ring + icon in the art: centred, moved to the right (stack), or left out (ring has its own).
+  const hero = lay === 'ring' ? '' : lay === 'stack' ? 'translate(440 520) scale(.8) translate(-315 -300)' : '';
   const art = withPhoto ? '' : `
     <g transform="${L(-.5)}"><rect x="-40" y="-40" width="${W + 80}" height="${H + 80}" fill="url(#sky${u})"/>
       <circle cx="455" cy="215" r="150" fill="#fff" opacity=".16"/><circle cx="455" cy="215" r="95" fill="#fff" opacity=".16"/>${stars}</g>
     <g transform="${L(-.2)}"><path d="M-40 520 C120 430 230 470 330 500 S520 420 680 470 V${H + 40} H-40Z" fill="${mix(a, .25)}" opacity=".55"/>
       <path d="M-40 600 C110 540 260 600 380 580 S560 520 680 560 V${H + 40} H-40Z" fill="${b}" opacity=".45"/></g>
-    <g transform="${L(.6)}"><circle cx="315" cy="300" r="150" fill="#fff" opacity=".12"/>
+    ${lay === 'ring' ? '' : `<g transform="${L(.6)}"><g transform="${hero}"><circle cx="315" cy="300" r="150" fill="#fff" opacity=".12"/>
       ${c.multi ? '' : `<circle cx="315" cy="300" r="120" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="16"/>
       <circle cx="315" cy="300" r="120" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-dasharray="${R}" stroke-dashoffset="${R * (1 - Math.max(.5, c.pct) / 100)}" transform="rotate(-90 315 300)"/>`}
-      ${icon(c.icon, 315, 300, 130, '#fff', 1.6)}</g>`;
+      ${icon(c.icon, 315, 300, 130, '#fff', 1.6)}</g></g>`}`;
   return `<defs>
       <linearGradient id="sky${u}" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="${mix(a, .15)}"/><stop offset=".55" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
       <linearGradient id="rim${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7F3FF"/><stop offset=".25" stop-color="#D9C9F2"/><stop offset=".5" stop-color="#C9F1F0"/><stop offset=".75" stop-color="#F6D3E8"/><stop offset="1" stop-color="#EFEAF8"/></linearGradient>
@@ -61,8 +64,18 @@ function baseSvg(c: CardData, o = { x: 0, y: 0 }, withPhoto = false, u = 'x') {
     <g clip-path="url(#win${u})"><rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="${b}"/>${art}</g>`;
 }
 
-/** Glass panels and words (in front of the photo). */
-function panelsSvg(c: CardData, name: string, city: string | null, quote: number, o = { x: 0, y: 0 }) {
+/** Glass panels and words (in front of the photo), in the card's chosen layout. */
+function panelsSvg(c: CardData, name: string, city: string | null, quote: number, o = { x: 0, y: 0 }, u = 'x') {
+  const lay = c.layout ?? 'classic';
+  if (lay === 'bold') return boldSvg(c, name, city, o, u);
+  if (lay === 'ring') return ringSvg(c, name, city, o, u);
+  if (lay === 'stack') return stackSvg(c, name, city, quote, o, u);
+  if (lay === 'minimal') return minimalSvg(c, name, o);
+  return classicSvg(c, name, city, quote, o) + multiBrand(c);
+}
+
+/** The first layout: name bar on top, glass panel with three stats, a line and the app strip. */
+function classicSvg(c: CardData, name: string, city: string | null, quote: number, o = { x: 0, y: 0 }) {
   const [a, b] = HEX[c.tone] ?? HEX.mint;
   const L = (k: number) => `translate(${o.x * k} ${o.y * k})`;
   const rows = c.multi
@@ -97,9 +110,126 @@ function panelsSvg(c: CardData, name: string, city: string | null, quote: number
       <text x="${W / 2 + 24}" y="816" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" letter-spacing=".5">Namdhari Fitness Connect</text>`}
     </g>`;
 }
+
+export const LAYOUTS: { id: CardLayout; name: string }[] = [
+  { id: 'classic', name: 'Classic' }, { id: 'bold', name: 'Big number' }, { id: 'ring', name: 'Ring' },
+  { id: 'stack', name: 'Stats' }, { id: 'minimal', name: 'Clean' },
+];
+const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+const dayTxt = (c: CardData) => (c.multi ? 'TODAY’S UPDATE' : c.done ? 'COMPLETE' : `DAY ${c.day} / ${c.days}`);
+const T = (x: number, y: number, size: number, weight: number, txt: string, more = '') =>
+  `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="#fff" ${more}>${txt}</text>`;
+/** Up to three small stats (for a several-challenge card: each challenge's %). */
+const statsOf = (c: CardData) => (c.multi
+  ? c.multi.slice(0, 3).map((m) => ({ name: cut(m.title, 13), value: `${Math.floor(m.pct)}%` }))
+  : movesOf(c).map((m) => ({ name: m.name, value: m.value })));
+/** The big number and its unit. */
+const bigOf = (c: CardData) => (c.multi ? { v: String(c.multi.length), unit: c.multi.length === 1 ? 'challenge' : 'challenges' } : { v: fmt(c.value), unit: c.unit });
+const shadow = (u: string) => `<filter id="ts${u}" x="-10%" y="-30%" width="120%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity=".45"/></filter>`;
+const BRAND_TXT = 'Namdhari Fitness Connect';
+
+/** Big number (like a run-app share): the number huge in the lower part, small stats under it, over a dark fade. */
+function boldSvg(c: CardData, name: string, city: string | null, o: { x: number; y: number }, u: string) {
+  const [a] = HEX[c.tone] ?? HEX.mint;
+  const L = (k: number) => `translate(${o.x * k} ${o.y * k})`;
+  const big = bigOf(c), fs = Math.min(150, 420 / Math.max(1, big.v.length * .6));
+  const st = statsOf(c), cw = 534 / st.length;
+  return `<defs><linearGradient id="fade${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".45" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity=".8"/></linearGradient>${shadow(u)}</defs>
+    <rect x="14" y="420" width="${W - 28}" height="${H - 434}" rx="24" fill="url(#fade${u})"/>
+    <g transform="${L(.35)}"><rect x="26" y="26" width="336" height="60" rx="30" fill="rgba(0,0,0,.38)"/>
+      ${T(84, 63, 19, 900, BRAND_TXT)}
+      <circle cx="570" cy="56" r="26" fill="${a}" stroke="#fff" stroke-width="3"/>${icon(c.icon, 570, 56, 28)}</g>
+    <g transform="${L(.2)}" filter="url(#ts${u})">
+      ${T(48, 560, 17, 800, esc(`${cut(c.multi ? 'My challenges' : c.title, 30)} · ${dayTxt(c)}`.toUpperCase()), 'letter-spacing="1.2" opacity=".9"')}
+      ${T(44, 690, fs, 900, `${esc(big.v)}<tspan font-size="34" font-weight="800" dx="12">${esc(big.unit.toUpperCase())}</tspan>`, 'letter-spacing="-2"')}
+      ${T(48, 734, 24, 800, esc(`${name}${city ? ` · ${city}` : ''}`))}
+      <rect x="48" y="752" width="534" height="8" rx="4" fill="rgba(255,255,255,.28)"/><rect x="48" y="752" width="${5.34 * Math.max(2, Math.min(100, c.pct))}" height="8" rx="4" fill="${mix(a, .35)}"/>
+      ${st.map((m, i) => T(48 + i * cw, 800, 13, 800, esc(m.name.toUpperCase()), 'letter-spacing="1" opacity=".75"') + T(48 + i * cw, 840, 32, 900, esc(m.value))).join('')}
+    </g>`;
+}
+
+/** Ring: one big progress ring in the middle with the %, name on top, stats as glass pills under it. */
+function ringSvg(c: CardData, name: string, city: string | null, o: { x: number; y: number }, u: string) {
+  const [a] = HEX[c.tone] ?? HEX.mint;
+  const L = (k: number) => `translate(${o.x * k} ${o.y * k})`;
+  const R = 150, C = 2 * Math.PI * R, pct = Math.max(0, Math.min(100, c.pct));
+  const st = statsOf(c), n = st.length, tw = (550 - (n - 1) * 12) / n;
+  const sub = c.multi ? `${c.multi.length} challenges · average` : `${fmt(c.value)} of ${fmt(c.target)} ${c.unit}`;
+  return `<defs>${shadow(u)}</defs>
+    <rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="24" fill="rgba(0,0,0,.3)"/>
+    <g transform="${L(.35)}" filter="url(#ts${u})">
+      ${T(W / 2, 84, 36, 900, esc(name), 'text-anchor="middle"')}
+      ${T(W / 2, 116, 15, 800, esc(dayTxt(c)), 'text-anchor="middle" letter-spacing="2" opacity=".9"')}
+    </g>
+    <g transform="${L(.6)}">
+      <circle cx="315" cy="350" r="${R + 26}" fill="rgba(0,0,0,.25)"/>
+      <circle cx="315" cy="350" r="${R}" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="24"/>
+      <circle cx="315" cy="350" r="${R}" fill="none" stroke="${mix(a, .3)}" stroke-width="24" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.max(1, pct) / 100)}" transform="rotate(-90 315 350)"/>
+      ${icon(c.icon, 315, 278, 36)}
+      ${T(315, 385, 92, 900, `${Math.floor(c.pct)}<tspan font-size="44" dx="2">%</tspan>`, 'text-anchor="middle" letter-spacing="-2"')}
+      ${T(315, 428, 19, 700, esc(cut(sub, 30)), 'text-anchor="middle" opacity=".9"')}
+    </g>
+    <g transform="${L(.2)}">
+      <g filter="url(#ts${u})">${T(W / 2, 584, 25, 900, esc(cut(c.multi ? 'My challenges' : c.title, 30)), 'text-anchor="middle"')}
+      ${city ? T(W / 2, 612, 16, 700, esc(city), 'text-anchor="middle" opacity=".85"') : ''}</g>
+      ${st.map((m, i) => { const x0 = 40 + i * (tw + 12), cx = x0 + tw / 2; return `<rect x="${x0}" y="640" width="${tw}" height="92" rx="20" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.4)" stroke-width="1.5"/>
+        ${T(cx, 670, 13, 800, esc(m.name.toUpperCase()), 'text-anchor="middle" letter-spacing="1" opacity=".85"')}${T(cx, 712, 30, 900, esc(m.value), 'text-anchor="middle"')}`; }).join('')}
+      ${T(196, 822, 21, 900, BRAND_TXT)}
+    </g>`;
+}
+
+/** Stats: a column of big numbers down the left side over a dark fade, like a run-app stats sticker. */
+function stackSvg(c: CardData, name: string, city: string | null, quote: number, o: { x: number; y: number }, u: string) {
+  const L = (k: number) => `translate(${o.x * k} ${o.y * k})`;
+  const big = bigOf(c);
+  const items = c.multi
+    ? c.multi.slice(0, 4).map((m) => ({ k: cut(m.title, 24), v: `${Math.floor(m.pct)}%` }))
+    : [
+      { k: cut(c.title, 24), v: `${big.v} ${big.unit}` },
+      { k: c.done ? 'Goal complete' : 'Progress', v: `${Math.floor(c.pct)}%` },
+      c.streak ? { k: 'Streak', v: `${c.streak} days` } : { k: 'Day', v: `${c.day} of ${c.days}` },
+      ...(c.today !== undefined ? [{ k: 'Today', v: `${Math.round(c.today)}%` }] : []),
+    ];
+  return `<defs><linearGradient id="side${u}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".72"/><stop offset=".6" stop-color="#000" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>${shadow(u)}</defs>
+    <rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="24" fill="url(#side${u})"/>
+    <g transform="${L(.35)}">${T(102, 71, 20, 900, BRAND_TXT)}</g>
+    <g transform="${L(.2)}" filter="url(#ts${u})">
+      ${items.map((it, i) => { const y = 180 + i * 122; return T(50, y, 15, 800, esc(it.k.toUpperCase()), 'letter-spacing="1.4" opacity=".8"') + T(48, y + 56, 54, 900, esc(it.v), 'letter-spacing="-1"'); }).join('')}
+      ${T(50, 790, 28, 900, esc(`${name}${city ? ` · ${city}` : ''}`))}
+      ${T(50, 826, 18, 700, `“${esc(cut(QUOTES[quote] ?? QUOTES[0], 44))}”`, 'font-style="italic" opacity=".9"')}
+    </g>`;
+}
+
+/** Clean: the photo almost untouched, a small day tag on top and one white label at the bottom. */
+function minimalSvg(c: CardData, name: string, o: { x: number; y: number }) {
+  const [a, b] = HEX[c.tone] ?? HEX.mint;
+  const L = (k: number) => `translate(${o.x * k} ${o.y * k})`;
+  const tag = dayTxt(c), tw = 34 + tag.length * 10;
+  return `<g transform="${L(.35)}"><rect x="32" y="32" width="${tw}" height="38" rx="19" fill="rgba(0,0,0,.42)"/>${T(32 + tw / 2, 57, 15, 800, esc(tag), 'text-anchor="middle" letter-spacing="1.4"')}</g>
+    <g transform="${L(.2)}">
+      <rect x="30" y="690" width="${W - 60}" height="158" rx="26" fill="rgba(255,255,255,.93)"/>
+      <circle cx="80" cy="742" r="26" fill="${a}"/>${icon(c.icon, 80, 742, 28)}
+      <text x="120" y="738" font-size="23" font-weight="900" fill="#1A1410">${esc(cut(c.multi ? 'My challenges' : c.title, 24))}</text>
+      <text x="120" y="766" font-size="16" font-weight="700" fill="${b}">${esc(cut(`${name} · ${c.multi ? `${c.multi.length} challenges` : `${fmt(c.value)} of ${fmt(c.target)} ${c.unit}`}`, 34))}</text>
+      <text x="574" y="760" text-anchor="end" font-size="40" font-weight="900" fill="#1A1410">${Math.floor(c.pct)}<tspan font-size="24">%</tspan></text>
+      <rect x="56" y="786" width="518" height="9" rx="4.5" fill="rgba(0,0,0,.1)"/><rect x="56" y="786" width="${5.18 * Math.max(2, Math.min(100, c.pct))}" height="9" rx="4.5" fill="${a}"/>
+      <text x="90" y="830" font-size="16" font-weight="900" fill="${BRAND}" letter-spacing=".4">${BRAND_TXT}</text>
+    </g>`;
+}
+
 // The multi card puts the brand strip at the very bottom.
 const LOGO = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(appIcon);
-const logoTag = (c: CardData, o: { x: number; y: number }) => `<g transform="translate(${o.x * .2} ${o.y * .2})"><image href="${LOGO}" x="${c.multi ? 50 : 46}" y="${c.multi ? 808 : 785}" width="${c.multi ? 32 : 44}" height="${c.multi ? 32 : 44}"/></g>`;
+/** Where the app logo sits in each layout: x, y, size and how far it moves with the tilt. */
+const logoPos = (c: CardData): [number, number, number, number] => {
+  switch (c.layout ?? 'classic') {
+    case 'bold': return [36, 32, 40, .35];
+    case 'ring': return [150, 794, 36, .2];
+    case 'stack': return [48, 40, 44, .35];
+    case 'minimal': return [58, 811, 24, .2];
+    default: return c.multi ? [50, 808, 32, .2] : [46, 785, 44, .2];
+  }
+};
+const logoTag = (c: CardData, o: { x: number; y: number }) => { const [x, y, sz, k] = logoPos(c); return `<g transform="translate(${o.x * k} ${o.y * k})"><image href="${LOGO}" x="${x}" y="${y}" width="${sz}" height="${sz}"/></g>`; };
 const multiBrand = (c: CardData) => (c.multi ? `<rect x="40" y="804" width="${W - 80}" height="40" rx="20" fill="${BRAND}"/><text x="${W / 2 + 20}" y="831" text-anchor="middle" font-size="20" font-weight="900" fill="#fff" letter-spacing=".5">Namdhari Fitness Connect</text>` : '');
 
 const loadImg = (src: string, cors = false) => new Promise<HTMLImageElement>((res, rej) => {
@@ -147,8 +277,8 @@ export async function cardImage(c: CardData, name: string, city: string | null, 
     ctx.drawImage(photo, x + (w - photo.width * k) / 2, y + (h - photo.height * k) / 2, photo.width * k, photo.height * k);
     ctx.restore();
   }
-  ctx.drawImage(await loadImg(svgUrl(panelsSvg(c, name, city, quote) + multiBrand(c), W, H)), X, Y, CW, CH);
-  const [lx, ly, ls] = c.multi ? [50, 808, 32] : [46, 785, 44];
+  ctx.drawImage(await loadImg(svgUrl(panelsSvg(c, name, city, quote, undefined, 'img'), W, H)), X, Y, CW, CH);
+  const [lx, ly, ls] = logoPos(c);
   ctx.drawImage(logo, X + lx * S, Y + ly * S, ls * S, ls * S);
   // Footer invitation (kept above the bottom 250 px, where the reply bar sits)
   ctx.textAlign = 'center';
@@ -255,7 +385,7 @@ export function Card3D({ c, name, city, quote, hint = false }: { c: CardData; na
   const o = { x: t.y * .9, y: -t.x * .9 }; // layer offsets in card units
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const base = useMemo(() => baseSvg(c, o, !!c.photo, uid), [c, o.x, o.y, uid]); // eslint-disable-line react-hooks/exhaustive-deps
-  const panels = useMemo(() => panelsSvg(c, name, city, quote, o) + multiBrand(c) + logoTag(c, o), [c, name, city, quote, o.x, o.y]); // eslint-disable-line react-hooks/exhaustive-deps
+  const panels = useMemo(() => panelsSvg(c, name, city, quote, o, uid) + logoTag(c, o), [c, name, city, quote, o.x, o.y, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const mx = 50 + Math.max(-24, Math.min(24, t.y)) * 1.4, my = 50 - Math.max(-24, Math.min(24, t.x)) * 1.4;
 
   return (

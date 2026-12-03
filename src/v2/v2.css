@@ -863,3 +863,23 @@ span.v-num { font: inherit !important; letter-spacing: inherit !important; color
 .ptr-ready .ptr-rings { animation: v-pop .35s var(--ease); }
 .ptr-done .ptr-rings { opacity: .25; }
 .ptr-done .ptr-icon { position: relative; z-index: 1; }
+
+/* Card layouts: arrows on both sides, a quick flick on the card, and dots with the layout's name */
+.v-lay { position: relative; padding: 0 30px; }
+.v-lay-card { width: 100%; }
+.v-lay-card.from-r { animation: v-lay-r .32s cubic-bezier(.2,.8,.2,1); }
+.v-lay-card.from-l { animation: v-lay-l .32s cubic-bezier(.2,.8,.2,1); }
+@keyframes v-lay-r { from { opacity: 0; transform: translateX(28px) scale(.97); } }
+@keyframes v-lay-l { from { opacity: 0; transform: translateX(-28px) scale(.97); } }
+html.v-back .v-lay-card { animation: none; }
+.v-lay-btn { position: absolute; top: 50%; translate: 0 -50%; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; z-index: 3;
+  background: var(--surface); color: var(--ink); border: 0; box-shadow: 0 6px 18px -6px rgba(0,0,0,.35), 0 0 0 1px rgba(127,127,127,.18); cursor: pointer; }
+.v-lay-btn svg { width: 20px; height: 20px; }
+.v-lay-btn:active { scale: .92; }
+.v-lay-btn.prev { left: 0; }
+.v-lay-btn.next { right: 0; }
+.v-lay-dots { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: -4px; }
+.v-lay-dots button { width: 8px; height: 8px; border-radius: 99px; border: 0; padding: 0; background: rgba(127,127,127,.35); cursor: pointer; transition: width .25s, background .25s; }
+.v-lay-dots button[aria-selected="true"] { width: 22px; background: #E8336E; }
+.v-lay-dots span { font-size: 13px; font-weight: 800; color: var(--ink-2); margin-left: 6px; min-width: 76px; }
+@media (prefers-reduced-motion: reduce) { .v-lay-card.from-r, .v-lay-card.from-l { animation: none; } }

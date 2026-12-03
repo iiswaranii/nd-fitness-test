@@ -31,9 +31,12 @@ export type CardData = {
   done: boolean;
   /** The member's card photo (one per member, replaced when they pick a new one). */
   photo?: string;
+  /** How the card is laid out (classic, bold, ring, stack, minimal); classic when missing. */
+  layout?: CardLayout;
   /** A card for several challenges at once. */
   multi?: { title: string; tone: Tone; icon: string; pct: number; value: number; target: number; unit: string }[];
 };
+export type CardLayout = 'classic' | 'bold' | 'ring' | 'stack' | 'minimal';
 export type Post = {
   id: string; user_id: string; name: string; city: string | null; challenge_id: string | null; day: string;
   kind: 'progress' | 'finished' | 'announcement'; quote: number; card: CardData; created_at: string; cheers: number; cheered: boolean; mine: boolean;
