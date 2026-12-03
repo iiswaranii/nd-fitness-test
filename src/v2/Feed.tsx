@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Page } from '../components/Page';
 import { Avatar } from '../components/Avatar';
@@ -9,34 +9,17 @@ import { EmptyState } from '../components/EmptyState';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { useToast } from '../components/Toast';
 import { useStore } from '../lib/store';
-import { useSession } from '../lib/session';
 import { friendlyError } from '../lib/errors';
-import { addDays, ago, today } from '../lib/dates';
-import { canJoin, dayOf, progress, status, totalDays, unitOf } from '../lib/progress';
-import { lookOf } from '../lib/look';
-import type { Activity, Challenge, HabitLog } from '../lib/types';
-import { toneOf } from './palette';
-import { todayPct } from './Rings';
-import { feedApi, forgetCardPhoto, myCardPhoto, QUOTES, uploadCardPhoto, type CardData, type Post, type Priority } from './feedData';
+import { ago, today } from '../lib/dates';
+import { canJoin, status } from '../lib/progress';
+import { feedApi, type CardData, type Post, type Priority } from './feedData';
 import { Card3D, shareCardImage } from './ShareCard';
-
-function cardFor(c: Challenge, acts: Activity[], logs: HabitLog[]): CardData {
-  const p = progress(c, acts, logs);
-  let streak = 0;
-  if (c.category === 'habit') { const set = new Set(p.metDays); let d = set.has(today()) ? today() : addDays(today(), -1); while (set.has(d)) { streak++; d = addDays(d, -1); } }
-  const st = status(c);
-  return {
-    title: c.title, tone: toneOf(c), icon: lookOf(c).icon, day: dayOf(c), days: totalDays(c),
-    value: +p.value.toFixed(1), target: c.target, unit: unitOf(c), pct: p.pct,
-    today: st === 'active' ? Math.round(todayPct(c, logs, acts)) : undefined, streak: streak >= 2 ? streak : undefined, done: p.done,
-  };
-}
+import { CardMaker, cardable } from './CardMaker';
 
 /** The feed: members' progress cards. The only thing anyone can post is their own card, once a day. */
 export default function Feed() {
   const nav = useNavigate();
   const toast = useToast();
-  const { user, profile } = useSession();
   const { challenges } = useStore();
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [ready, setReady] = useState(true);
@@ -47,7 +30,9 @@ export default function Feed() {
   const postedToday = !!posts?.some((p) => p.mine && p.day === today() && p.kind !== 'announcement');
   const { isAdmin } = useStore();
   const [announce, setAnnounce] = useState(false);
-  const mine = challenges.filter((c) => c.joined && (status(c) === 'active' || status(c) === 'finished'));
+  const { allActivities, logs } = useStore();
+  const joined = challenges.filter((c) => c.joined && (status(c) === 'active' || status(c) === 'finished'));
+  const mine = cardable(challenges, allActivities, logs);
   const cheer = async (p: Post) => {
     const on = !p.cheered;
     setPosts((ps) => ps!.map((x) => (x.id === p.id ? { ...x, cheered: on, cheers: x.cheers + (on ? 1 : -1) } : x)));
@@ -63,6 +48,12 @@ export default function Feed() {
             <div className="grow"><p className="sub">Cheer each other on</p><p className="hi">Feed</p></div>
           </div>
 
+          {!mine.length && joined.length ? (
+            <div className="v-share-cta done v-rise" role="note">
+              <span className="v-bub"><Icon name="sparkle" /></span>
+              <span className="grow" style={{ minWidth: 0 }}><b>Your first card is one day away</b><span>Complete a day in your challenge and you can make a card to share.</span></span>
+            </div>
+          ) : null}
           {mine.length ? (
             <button className={`v-share-cta v-rise${postedToday ? ' done' : ''}`} onClick={() => setCompose(true)}>
               <span className="v-bub"><Icon name={postedToday ? 'check' : 'sparkle'} /></span>
@@ -104,83 +95,20 @@ export default function Feed() {
                 </div>
               </article>
             )) : (
-              <EmptyState icon="sparkle" title={mine.length ? 'Be the first to share' : 'The feed fills up once a challenge starts'}
-                text={mine.length ? 'Make your card and inspire everyone in the challenge.' : 'Members share their progress cards here and cheer each other on. When you join a challenge, you can share yours too.'}>
-                {mine.length || !challenges.some((c) => !c.joined && canJoin(c)) ? null : <Button style={{ width: 'auto' }} onClick={() => nav('/challenges?tab=open')}>Join a challenge</Button>}
+              <EmptyState icon="sparkle" title={joined.length ? 'Be the first to share' : 'The feed fills up once a challenge starts'}
+                text={joined.length ? 'Make your card and inspire everyone in the challenge.' : 'Members share their progress cards here and cheer each other on. When you join a challenge, you can share yours too.'}>
+                {joined.length || !challenges.some((c) => !c.joined && canJoin(c)) ? null : <Button style={{ width: 'auto' }} onClick={() => nav('/challenges?tab=open')}>Join a challenge</Button>}
               </EmptyState>
             )}
           {posts?.length ? <p className="small muted" style={{ textAlign: 'center' }}>Posts from the last 6 months</p> : null}
         </div>
       </PullToRefresh>
-      <Composer open={compose} onClose={() => setCompose(false)} items={mine} posted={postedToday} name={(profile?.full_name || user?.name || 'Me').split(' ')[0]} city={profile?.city ?? null}
-        onPosted={() => { setCompose(false); load(); toast('Shared! Your card is in the feed.'); }} />
+      <CardMaker open={compose} onClose={() => setCompose(false)} items={mine} onPosted={load} />
       <AnnounceSheet open={announce} onClose={() => setAnnounce(false)} onPosted={() => { setAnnounce(false); load(); toast('Announcement posted'); }} />
     </Page>
   );
 }
 
-function Composer({ open, onClose, items, posted, name, city, onPosted }: { open: boolean; onClose: () => void; items: Challenge[]; posted: boolean; name: string; city: string | null; onPosted: () => void }) {
-  const toast = useToast();
-  const { allActivities, logs } = useStore();
-  const [cid, setCid] = useState<string | null>(null);
-  const [quote, setQuote] = useState(() => new Date().getDate() % QUOTES.length);
-  const [busy, setBusy] = useState(false);
-  const [photo, setPhoto] = useState<string | null>(() => myCardPhoto());
-  const [upl, setUpl] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const live = items.filter((x) => status(x) === 'active');
-  const all = cid === 'all' && live.length > 1;
-  const c = items.find((x) => x.id === cid) ?? live[0] ?? items[0];
-  const card = useMemo<CardData | null>(() => {
-    if (!c) return null;
-    if (all) {
-      const parts = live.map((x) => cardFor(x, allActivities, logs));
-      return {
-        title: 'My challenges', tone: 'violet', icon: 'trophy', day: Math.max(...parts.map((q) => q.day)), days: Math.max(...parts.map((q) => q.days)),
-        value: parts.length, target: parts.length, unit: parts.length === 1 ? 'challenge' : 'challenges', pct: parts.reduce((s, q) => s + q.pct, 0) / parts.length, done: false,
-        multi: parts.map((q) => ({ title: q.title, tone: q.tone, icon: q.icon, pct: q.pct, value: q.value, target: q.target, unit: q.unit })), ...(photo ? { photo } : {}),
-      };
-    }
-    return { ...cardFor(c, allActivities, logs), ...(photo ? { photo } : {}) };
-  }, [c, all, live, allActivities, logs, photo]);
-  if (!c || !card) return null;
-  return (
-    <Sheet open={open} onClose={onClose} label="Share your card">
-      <div className="stack">
-        <h2 className="h1" style={{ fontSize: 24 }}>Share your card</h2>
-        <Card3D c={card} name={name} city={city} quote={quote} hint />
-        <div className="add-row">
-          <Button variant="secondary" loading={upl} onClick={() => fileRef.current?.click()}><Icon name="camera" />{photo ? 'Change photo' : 'Add your photo'}</Button>
-          {photo ? <Button variant="ghost" onClick={() => { setPhoto(null); forgetCardPhoto(); }}><Icon name="x" />No photo</Button> : null}
-        </div>
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={async (e) => {
-          const f = e.target.files?.[0]; e.target.value = '';
-          if (!f) return;
-          setUpl(true);
-          try { setPhoto(await uploadCardPhoto(f)); } catch (er) { toast(friendlyError(er)); } finally { setUpl(false); }
-        }} />
-        {items.length > 1 ? (
-          <div className="stack tight"><span className="small muted strong">Card for</span>
-            <div className="v-opts">
-              {live.length > 1 ? <button className="v-opt" aria-pressed={all} onClick={() => setCid('all')}>✨ All my challenges</button> : null}
-              {items.map((x) => <button key={x.id} className="v-opt" aria-pressed={!all && x.id === c.id} onClick={() => setCid(x.id)}>{x.title}</button>)}
-            </div>
-          </div>
-        ) : null}
-        <div className="stack tight"><span className="small muted strong">Your line</span>
-          <div className="v-opts">{QUOTES.map((q, i) => <button key={i} className="v-opt" aria-pressed={i === quote} onClick={() => setQuote(i)}>{q}</button>)}</div>
-        </div>
-        <p className="small muted" style={{ margin: 0 }}>{posted ? 'You’ve posted today. Make as many cards as you like and save them; your next post opens tomorrow.' : 'One post a day. Make as many cards as you like and save them to your phone.'}</p>
-        <Button loading={busy} disabled={posted} onClick={async () => {
-          setBusy(true);
-          try { await feedApi.post({ challenge_id: all ? null : c.id, kind: card.done ? 'finished' : 'progress', quote, card }); onPosted(); }
-          catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
-        }}><Icon name={posted ? 'check' : 'sparkle'} />{posted ? 'Posted today · next post tomorrow' : 'Post to feed'}</Button>
-        <Button variant="secondary" onClick={() => shareCardImage(card, name, city, quote).catch(() => toast('Couldn’t make the image. Please try again.'))}><Icon name="download" />Save or share image</Button>
-      </div>
-    </Sheet>
-  );
-}
 
 const PRIO: Record<Priority, { label: string; icon: string; emoji: string }> = {
   normal: { label: 'Announcement', icon: 'bell', emoji: '📣' },

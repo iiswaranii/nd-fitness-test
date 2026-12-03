@@ -771,3 +771,17 @@ details.v-admin > .stack { padding: 0 10px 12px; }
 
 /* Counting numbers keep the size and weight of the text around them (e.g. "16%" is one size). */
 span.v-num { font: inherit !important; letter-spacing: inherit !important; color: inherit !important; opacity: 1 !important; margin: 0 !important; padding: 0 !important; display: inline !important; text-transform: none !important; }
+
+/* Card maker */
+.v-cm-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.v-cm-tool { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: var(--r-md); border: 0; background: var(--surface); box-shadow: var(--shadow); color: var(--ink); text-align: left; min-width: 0; }
+.v-cm-tool .v-bub { --tc: var(--sun); width: 38px; height: 38px; border-radius: 12px; background: color-mix(in srgb, var(--sun) 14%, transparent); }
+.v-cm-tool > span:last-child { min-width: 0; display: grid; }
+.v-cm-tool b { font-size: 14px; font-weight: 800; }
+.v-cm-tool small { font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-card-cta { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: var(--r-lg); border: 0; text-align: left; color: #fff; background: linear-gradient(135deg, var(--sun), #F5A524); box-shadow: 0 12px 26px -14px var(--sun); }
+.v-card-cta .v-bub { background: rgba(255,255,255,.22); color: #fff; }
+.v-card-cta b { display: block; font: 700 15px var(--font-d); }
+.v-card-cta span span { font-size: 12px; font-weight: 600; opacity: .9; }
+.v-card-cta.sm { padding: 9px 12px; margin-top: 10px; }
+.v-card-cta.sm .v-bub { width: 32px; height: 32px; border-radius: 10px; }

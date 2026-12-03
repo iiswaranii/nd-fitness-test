@@ -23,6 +23,7 @@ import { toneOf } from './palette';
 import { lookOf } from '../lib/look';
 import { EDIT_DAYS, quickable, stateOf, tapValue, targetOf } from './quick';
 import { RingCards, todayPct } from './Rings';
+import { CardMaker } from './CardMaker';
 
 
 export default function Home() {
@@ -50,6 +51,9 @@ export default function Home() {
   const dayHabits = habits.filter((c) => inChallenge(c, day));
   const doneToday = dayHabits.filter((c) => stateOf(c, logOf(c, day)) === 'yes').length;
   const exDone = exercise.filter((c) => todayPct(c, logs, activities) >= 100).length;
+  // Done something today? Offer a card for it.
+  const doneNow = [...dayHabits.filter((c) => stateOf(c, logOf(c, day)) === 'yes'), ...exercise.filter((c) => activities.some((a) => a.sport === c.sport && a.date === today()))];
+  const [cardOpen, setCardOpen] = useState(false);
 
   const dayScore = (d: string) => {
     const hs = habits.filter((c) => inChallenge(c, d));
@@ -114,6 +118,13 @@ export default function Home() {
                 <span>{doneToday + exDone} of {dayHabits.length + exercise.length} done</span>
               </div>
               {streak ? <div className="v-chips" style={{ marginBottom: 10 }}><span className="v-chip"><Icon name="sparkle" />{streak}-day streak · keep it going!</span></div> : null}
+              {doneNow.length ? (
+                <button className="v-card-cta v-rise" style={{ marginBottom: 10 }} onClick={() => setCardOpen(true)}>
+                  <span className="v-bub"><Icon name="sparkle" /></span>
+                  <span className="grow" style={{ minWidth: 0 }}><b>Nice work! Make today’s card</b><span>{doneNow.length === 1 ? doneNow[0].title : `${doneNow.length} challenges done today`} · share or save it</span></span>
+                  <Icon name="chev" />
+                </button>
+              ) : null}
               <div className="v-checks">
                 {dayHabits.map((c) => <CheckCard key={c.id} c={c} log={logOf(c, day)} disabled={!editable}
                   onYes={() => answer(c, true)} onNo={() => answer(c, false)} onOpen={() => nav(`/c/${c.id}`)} onExact={() => setLogFor(c)} />)}
@@ -150,6 +161,7 @@ export default function Home() {
         </div>
       </PullToRefresh>
 
+      <CardMaker open={cardOpen} onClose={() => setCardOpen(false)} items={doneNow} />
       <HabitLogger c={logFor} open={!!logFor} onClose={() => setLogFor(null)} />
       <AddLinkSheet open={!!addFor} forChallenge={addFor} onClose={() => setAddFor(null)} />
       <ManualActivitySheet open={manual} onClose={() => setManual(false)} />

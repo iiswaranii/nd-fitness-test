@@ -14,6 +14,7 @@ import { amountOf, STEPS_PER_KM } from '../lib/units';
 import type { Activity, Challenge } from '../lib/types';
 import { addSampleActivity, removeSampleActivity } from './samples';
 import { useLeaveGuard } from './guard';
+import { CardMaker } from './CardMaker';
 
 /** How far back an activity can be added by hand (the server allows the same). */
 export const BACK_DAYS = 31;
@@ -50,6 +51,7 @@ export function ActivityDays({ c }: { c: Challenge }) {
   const [edits, setEdits] = useState<ActEdits>(noEdits);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cardDay, setCardDay] = useState<string | null>(null);
   const n = edits.adds.length + edits.removes.length;
   const guard = useLeaveGuard(n > 0, () => setEdits(noEdits));
 
@@ -93,15 +95,16 @@ export function ActivityDays({ c }: { c: Challenge }) {
           <button className="go" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save all'}</button>
         </div>
       ) : null}
-      <DaySheet c={c} date={open} onClose={() => setOpen(null)} acts={acts} edits={edits} setEdits={setEdits} />
+      <DaySheet c={c} date={open} onClose={() => setOpen(null)} acts={acts} edits={edits} setEdits={setEdits} onCard={(d) => setCardDay(d)} />
+      <CardMaker open={!!cardDay} onClose={() => setCardDay(null)} items={[c]} start={c.id} on={cardDay ?? today()} />
       {guard}
     </section>
   );
 }
 
 /** One day of an activity challenge: what's there, and adding or removing. Nothing is saved until "Save all". */
-export function DaySheet({ c, date, onClose, acts, edits, setEdits }: {
-  c: Challenge; date: string | null; onClose: () => void; acts: Activity[]; edits: ActEdits; setEdits: (f: (e: ActEdits) => ActEdits) => void;
+export function DaySheet({ c, date, onClose, acts, edits, setEdits, onCard }: {
+  c: Challenge; date: string | null; onClose: () => void; acts: Activity[]; edits: ActEdits; setEdits: (f: (e: ActEdits) => ActEdits) => void; onCard?: (d: string) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [km, setKm] = useState('');
@@ -172,6 +175,14 @@ export function DaySheet({ c, date, onClose, acts, edits, setEdits }: {
             ))}
           </div>
         ) : <p className="small muted" style={{ margin: 0 }}>No {verb} on this day yet.</p>}
+
+        {onCard && there.some((a) => !edits.removes.includes(a.id)) ? (
+          <button className="v-card-cta sm" style={{ marginTop: 0 }} onClick={() => { const d = date; reset(); onClose(); onCard(d); }}>
+            <span className="v-bub"><Icon name="sparkle" /></span>
+            <span className="grow" style={{ minWidth: 0 }}><b>Make a card for {date === today() ? 'today' : 'this day'}</b></span>
+            <Icon name="chev" />
+          </button>
+        ) : null}
 
         {tooOld ? <p className="notice">Days more than {BACK_DAYS} days ago can’t be changed.</p> : (
           <div className="card stack tight" style={{ background: 'var(--surface-2)', boxShadow: 'none' }}>

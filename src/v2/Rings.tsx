@@ -11,8 +11,8 @@ import { targetOf } from './quick';
 import { Num, useInView } from './viz';
 
 /** How much of today's goal is done for one challenge, 0–100. */
-export function todayPct(c: Challenge, logs: HabitLog[], acts: Activity[]): number {
-  const t = today();
+export function todayPct(c: Challenge, logs: HabitLog[], acts: Activity[], on?: string): number {
+  const t = on ?? today();
   if (c.category === 'activity') {
     const km = acts.filter((a) => a.sport === c.sport && a.date === t).reduce((s, a) => s + a.km, 0);
     const goal = c.my_daily_target ?? (c.metric === 'distance' ? c.target / totalDays(c) : c.daily_min || c.min_km || 1);

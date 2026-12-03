@@ -13,6 +13,7 @@ import { quickable, tapValue, targetOf } from './quick';
 import { useDaily } from './Journey';
 import { Donut, Num } from './viz';
 import { useLeaveGuard } from './guard';
+import { CardMaker } from './CardMaker';
 
 const WEEKDAY = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 
@@ -136,6 +137,7 @@ export function DayLog({ c }: { c: Challenge }) {
   const [sel, setSel] = useState(last);
   const [draft, setDraft] = useState<Draft>({});
   const [busy, setBusy] = useState(false);
+  const [cardDay, setCardDay] = useState<string | null>(null);
 
   const saved = (d: string) => logs.find((l) => l.challenge_id === c.id && l.date === d)?.value ?? null;
   const val = (d: string) => (d in draft ? draft[d] : saved(d));
@@ -193,6 +195,13 @@ export function DayLog({ c }: { c: Challenge }) {
           </div>
         ) : null}
       </div>
+      {stOf(saved(sel)) === 'yes' && !(sel in draft && draft[sel] !== saved(sel)) ? (
+        <button className="v-card-cta sm" onClick={() => setCardDay(sel)}>
+          <span className="v-bub"><Icon name="sparkle" /></span>
+          <span className="grow" style={{ minWidth: 0 }}><b>Make a card for {sel === today() ? 'today' : 'this day'}</b></span>
+          <Icon name="chev" />
+        </button>
+      ) : null}
       {amount && v !== null ? <p className="small muted" style={{ margin: '8px 0 0' }}>{fmtAmount(v, h.unit)} · goal {fmtAmount(t, h.unit)}{h.dir === 'atMost' ? ' or less' : ''}</p> : null}
       <div className="v-chain-key"><span><i className="ok" />Done</span><span><i className="no" />Missed</span><span><i className="gap" />Not logged</span></div>
       {changed.length ? (
@@ -203,6 +212,7 @@ export function DayLog({ c }: { c: Challenge }) {
         </div>
       ) : null}
       {guard}
+      <CardMaker open={!!cardDay} onClose={() => setCardDay(null)} items={[c]} start={c.id} on={cardDay ?? today()} />
     </section>
   );
 }
