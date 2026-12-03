@@ -10,8 +10,14 @@ import { captureInstallPrompt } from './lib/platform';
 import { InstallGate } from './components/InstallGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './styles/global.css';
+import './v2/v2.css';
 import { HASH_ROUTER } from './lib/config';
 
+// Deep link arriving through the site's 404 page (/v2/?p=/c/123): open that page.
+{
+  const p = new URLSearchParams(location.search).get('p');
+  if (p && p.startsWith('/')) history.replaceState(null, '', import.meta.env.BASE_URL.replace(/\/$/, '') + p + location.hash);
+}
 captureInstallPrompt();
 watchKeyboard();
 pinWindow();

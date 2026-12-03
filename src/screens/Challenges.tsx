@@ -56,7 +56,7 @@ export default function Challenges() {
         <div className="stack">
           <div className="page-head"><div><p className="eyebrow">Community</p><h1 className="h1">Challenges</h1></div><RefreshButton onRefresh={reload} /></div>
           <div className="seg" role="tablist">
-            {([['joined', 'Joined'], ['open', 'Open to join'], ['finished', 'Finished']] as const).map(([k, l]) => (
+            {([['joined', 'Joined'], ['open', 'Open to join']] as const).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => setParams({ tab: k }, { replace: true })}>
                 {l} <span className="muted" style={{ fontSize: 12 }}>{groups[k].length}</span>
                 {k === 'open' && groups.open.some((c) => newIds.has(c.id)) ? <span className="new-badge">New</span> : null}

@@ -20,6 +20,7 @@ export function friendlyError(err: unknown): string {
     return 'That took too long. Please try again.';
 
   // ---- server not updated yet for a new feature ----
+  if (raw === 'OLD_DAYS_LOCKED') return 'Saved the last 4 days. Older days can be changed after the next app update.';
   if ((m.includes("'unit'") || m.includes('terms_version')) && (m.includes('column') || e?.code === 'PGRST204'))
     return 'The server isn’t ready for steps/miles yet (a database update is pending). Save with one target in km for now, or try again after the update.';
 

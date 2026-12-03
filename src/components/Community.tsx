@@ -71,15 +71,16 @@ export function Community({ c, refreshKey = 0 }: { c: Challenge; refreshKey?: nu
           <div className="stack tight">
             <p className="grp-h" style={{ margin: 0 }}>Who’s taking part</p>
             {/* Names only, A–Z (you first): no numbers or totals, so nobody reads it as a ranking. */}
-            <div className="list">
-              {names.filter((_, i) => all || i < 8).map((r) => (
+            {/* Scrolls on its own, so a long list never pushes the page. */}
+            <div className="list v-names">
+              {names.map((r) => (
                 <div key={r.user_id} className={`board-row ${r.me ? 'me' : ''}`}>
                   <Avatar name={r.name} size={36} />
                   <span className="strong nm grow" style={{ minWidth: 0 }}>{r.name}<Flag country={r.country} />{r.me ? <span className="you">You</span> : null}</span>
                 </div>
               ))}
             </div>
-            {names.length > 8 ? <button className="link-btn" onClick={() => setAll((a) => !a)}>{all ? 'Show less' : `Show all ${names.length}`}</button> : null}
+            {names.length > 6 ? <p className="small muted" style={{ margin: 0, textAlign: 'center' }}>{names.length.toLocaleString('en-IN')} members · scroll the list</p> : null}
           </div>
         ) : null}
       </section>

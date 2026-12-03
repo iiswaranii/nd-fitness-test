@@ -44,10 +44,7 @@ export default function Activity() {
         <div className="stack">
           <div className="page-head"><div><p className="eyebrow">From Strava</p><h1 className="h1">Activity</h1></div><div className="head-actions"><button className="chip" onClick={() => nav('/stats')} aria-label="Your stats"><Icon name="pulse" />Stats</button><RefreshButton onRefresh={refresh} /></div></div>
 
-          <div className="add-row">
-            <Button variant="strava" onClick={() => setLink(true)}><Icon name="link" />Strava link</Button>
-            <Button variant="secondary" onClick={() => setManual(true)}><Icon name="camera" />Upload / Manual</Button>
-          </div>
+          <p className="small muted" style={{ marginTop: -4 }}>To add a walk, run or ride, open its challenge on Home and tap <b>Add from Strava</b> or <b>Upload / Manual</b>.</p>
           {profile?.strava_connected && profile.strava_athlete_name ? <p className="small muted" style={{ marginTop: -4, textAlign: 'center' }}>Linked to {profile.strava_athlete_name} on Strava</p> : null}
           {activities.length ? (
             <>

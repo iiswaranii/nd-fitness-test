@@ -35,7 +35,7 @@ export function useDuo(): boolean {
   return on;
 }
 
-export const TABS = ['/', '/challenges', '/activity', '/admin', '/profile'] as const;
+export const TABS = ['/', '/feed', '/challenges', '/log', '/activity', '/admin', '/profile'] as const;
 const SETUP = ['/about', '/set-password'];
 
 /** The tab a path belongs to (what the left pane shows and the tab bar highlights). */
@@ -43,6 +43,8 @@ export function tabOf(path: string): string {
   if (path === '/' || SETUP.includes(path)) return path;
   if (path.startsWith('/challenges') || path.startsWith('/c/')) return '/challenges';
   if (path.startsWith('/activity')) return '/activity';
+  if (path.startsWith('/feed')) return '/feed';
+  if (path.startsWith('/log')) return '/log';
   if (path.startsWith('/admin')) return '/admin';
   return '/profile'; // stats, trophies, badges, guide, awards
 }
@@ -53,7 +55,9 @@ export const isDetail = (path: string) => !(TABS as readonly string[]).includes(
 /** What the right pane shows next to a tab. */
 export function companionOf(tab: string, challenges: Challenge[]): string {
   switch (tab) {
-    case '/': return '/activity';
+    case '/': return '/log';
+    case '/feed': return '/results';
+    case '/log': return '/results';
     case '/challenges': {
       const live = (c: Challenge) => status(c) === 'active' || status(c) === 'upcoming';
       const pick = challenges.find((c) => c.joined && status(c) === 'active') ?? challenges.find((c) => c.joined && live(c)) ?? challenges.find(live) ?? challenges.find((c) => status(c) === 'finished');
