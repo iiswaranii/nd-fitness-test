@@ -81,7 +81,7 @@ export function MeDashboard() {
         <Icon name="chev" />
       </button>
 
-      {isOwner() ? (
+      {false && isOwner() ? (
         <button className="v-switch" role="switch" aria-checked={sampleOn}
           onClick={async () => { const v = !sampleOn; setSamples(v); setSampleOn(v); await reload(); }}>
           <span className="v-bub" style={{ ['--tc' as string]: 'var(--sun)' }}><Icon name="sparkle" /></span>

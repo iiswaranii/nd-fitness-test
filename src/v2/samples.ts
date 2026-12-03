@@ -13,7 +13,8 @@ const KEY = 'ndf-samples-mine-v2';
 const OWNER = ['swaran2596@gmail.com'];
 let ownerSignedIn = false;
 /** Sample data is only ever for the owner's account; everyone else always sees the real app. */
-export const samplesOn = () => { if (!ownerSignedIn) return false; try { return localStorage.getItem(ON) !== '0'; } catch { return false; } };
+// Sample data is switched off in the live app: everyone, the owner included, sees only real data.
+export const samplesOn = () => false;
 export const isOwner = () => ownerSignedIn;
 export function setSamples(on: boolean) {
   try { localStorage.setItem(ON, on ? '1' : '0'); if (!on) localStorage.removeItem(KEY); } catch { /* ignore */ }
