@@ -828,3 +828,21 @@ span.v-num { font: inherit !important; letter-spacing: inherit !important; color
 :root:not([data-theme="light"]) .v-cheer[aria-pressed="true"] { background: color-mix(in srgb, var(--sun) 22%, var(--surface)); }
 :root:not([data-theme="light"]) .v-cal-edit { background: var(--surface-2); }
 }
+
+/* With a photo: no shine or sparkle while the card is still; it appears as you tilt it */
+.v-holo.has-photo .foil { opacity: calc(var(--hyp) * .34); }
+.v-holo.has-photo .sheen { opacity: calc(var(--hyp) * .75); }
+.v-holo.has-photo .glare { opacity: calc(var(--hyp) * .6); }
+.v-holo.has-photo .gloss { opacity: calc(var(--hyp) * .5); }
+.v-holo.has-photo::after { opacity: calc(var(--hyp) * .35); }
+.v-holo.has-photo.wobble .foil, .v-holo.has-photo.wobble .glare { animation: none; }
+
+/* Photo crop */
+.v-crop { position: relative; width: 100%; max-width: 330px; margin: 0 auto; border-radius: 20px; overflow: hidden; background: #111; touch-action: none; cursor: grab; user-select: none; box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--sun); }
+.v-crop img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; }
+.v-crop .grid { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent calc(33.33% - .5px), rgba(255,255,255,.35) 33.33%, transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.35) 66.66%, transparent calc(66.66% + .5px)),
+    linear-gradient(0deg, transparent calc(33.33% - .5px), rgba(255,255,255,.35) 33.33%, transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.35) 66.66%, transparent calc(66.66% + .5px)); }
+.v-zoom { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+.v-zoom input { flex: 1; accent-color: var(--sun); }
+.v-zoom .ic { width: 18px; height: 18px; }

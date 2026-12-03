@@ -110,32 +110,76 @@ const svgUrl = (inner: string, w: number, h: number, vb = `0 0 ${W} ${H}`) =>
   'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vb}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">${inner}</svg>`);
 
 /** Save or share the card as a PNG, 1080 × 1350 (Instagram portrait): the share sheet on phones, a download elsewhere. */
-export async function shareCardImage(c: CardData, name: string, city: string | null, quote: number) {
+/**
+ * The card as a picture for Instagram/WhatsApp (1080 × 1350): app logo and name on top, the card in the
+ * middle, and an invitation to join at the bottom, so every shared card also tells people about the app.
+ */
+export async function cardImage(c: CardData, name: string, city: string | null, quote: number): Promise<File> {
   const cv = document.createElement('canvas');
   cv.width = 1080; cv.height = 1350;
   const ctx = cv.getContext('2d')!;
-  const g = ctx.createRadialGradient(540, 470, 50, 540, 675, 900);
-  g.addColorStop(0, mix(BRAND, .2)); g.addColorStop(1, '#2A0E1A');
+  const g = ctx.createLinearGradient(0, 0, 1080, 1350);
+  g.addColorStop(0, '#3A0F24'); g.addColorStop(.55, '#1E0B18'); g.addColorStop(1, '#0E0A14');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1350);
-  const X = 90, Y = 47, S = 900 / W; // card placement on the canvas
+  const glow = ctx.createRadialGradient(540, 640, 40, 540, 640, 620);
+  glow.addColorStop(0, 'rgba(232,51,110,.45)'); glow.addColorStop(1, 'rgba(232,51,110,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, 1080, 1350);
+  const font = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  // Header: logo + app name
+  const logo = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(appIcon));
+  ctx.save(); ctx.beginPath(); ctx.roundRect(70, 48, 92, 92, 24); ctx.clip(); ctx.drawImage(logo, 70, 48, 92, 92); ctx.restore();
+  ctx.fillStyle = '#fff'; ctx.font = `800 46px ${font}`; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('Namdhari Fitness Connect', 186, 98);
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `600 27px ${font}`;
+  ctx.fillText('Fitness and healthy-habit challenges for the sangat', 186, 134);
+  // The card
+  const CH = 1010, S = CH / H, CW = W * S, X = (1080 - CW) / 2, Y = 172;
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 60; ctx.shadowOffsetY = 24;
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.roundRect(X, Y, CW, CH, 34 * S); ctx.fill(); ctx.restore();
   let photo: HTMLImageElement | null = null;
   if (c.photo) { try { photo = await loadImg(c.photo, true); } catch { photo = null; } }
-  ctx.drawImage(await loadImg(svgUrl(baseSvg(c, undefined, !!photo), W, H)), X, Y, W * S, H * S);
+  ctx.drawImage(await loadImg(svgUrl(baseSvg(c, undefined, !!photo), W, H)), X, Y, CW, CH);
   if (photo) {
-    const x = X + 14 * S, y = Y + 14 * S, w = (W - 28) * S, h = (H - 28) * S, s = Math.max(w / photo.width, h / photo.height);
+    const x = X + 14 * S, y = Y + 14 * S, w = (W - 28) * S, h = (H - 28) * S, k = Math.max(w / photo.width, h / photo.height);
     ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, 24 * S); ctx.clip();
-    ctx.drawImage(photo, x + (w - photo.width * s) / 2, y + (h - photo.height * s) / 2, photo.width * s, photo.height * s);
+    ctx.drawImage(photo, x + (w - photo.width * k) / 2, y + (h - photo.height * k) / 2, photo.width * k, photo.height * k);
     ctx.restore();
   }
-  ctx.drawImage(await loadImg(svgUrl(panelsSvg(c, name, city, quote) + multiBrand(c), W, H)), X, Y, W * S, H * S);
+  ctx.drawImage(await loadImg(svgUrl(panelsSvg(c, name, city, quote) + multiBrand(c), W, H)), X, Y, CW, CH);
   const [lx, ly, ls] = c.multi ? [50, 808, 32] : [46, 785, 44];
-  ctx.drawImage(await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(appIcon)), X + lx * S, Y + ly * S, ls * S, ls * S);
+  ctx.drawImage(logo, X + lx * S, Y + ly * S, ls * S, ls * S);
+  // Footer: invitation
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff'; ctx.font = `800 34px ${font}`;
+  ctx.fillText('Join the challenge on Namdhari Fitness Connect', 540, 1252);
+  ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.font = `600 25px ${font}`;
+  ctx.fillText('Walk · run · ride · healthy habits · together', 540, 1294);
   const blob: Blob = await new Promise((r) => cv.toBlob((b) => r(b!), 'image/png'));
-  const file = new File([blob], `${(c.multi ? 'my-challenges' : c.title).replace(/[^\w]+/g, '-').toLowerCase()}-card.png`, { type: 'image/png' });
-  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-  if (nav.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch { /* cancelled: save instead */ } }
+  return new File([blob], `${(c.multi ? 'my-challenges' : c.title).replace(/[^\w]+/g, '-').toLowerCase()}-card.png`, { type: 'image/png' });
+}
+
+export const canShareFiles = () => {
+  try { return !!(navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean }).canShare?.({ files: [new File([''], 'x.png', { type: 'image/png' })] }); } catch { return false; }
+};
+
+/** Download the picture to the phone / computer. */
+export async function downloadCardImage(c: CardData, name: string, city: string | null, quote: number) {
+  const file = await cardImage(c, name, city, quote);
   const el = document.createElement('a');
-  el.href = URL.createObjectURL(blob); el.download = file.name;
+  el.href = URL.createObjectURL(file); el.download = file.name;
+  document.body.appendChild(el); el.click(); el.remove();
+  setTimeout(() => URL.revokeObjectURL(el.href), 4000);
+}
+
+/** Open the phone's share sheet (Instagram, WhatsApp…), or download where sharing isn't available. */
+export async function shareCardImage(c: CardData, name: string, city: string | null, quote: number) {
+  const file = await cardImage(c, name, city, quote);
+  if (canShareFiles()) {
+    try { await navigator.share({ files: [file], text: 'My progress on Namdhari Fitness Connect 💪' }); return; }
+    catch (e) { if ((e as Error)?.name === 'AbortError') return; }
+  }
+  const el = document.createElement('a');
+  el.href = URL.createObjectURL(file); el.download = file.name;
   document.body.appendChild(el); el.click(); el.remove();
   setTimeout(() => URL.revokeObjectURL(el.href), 4000);
 }
@@ -174,13 +218,13 @@ function Glitter({ x, y, seed, photo }: { x: number; y: number; seed: number; ph
       const phase = (y * .075 + x * .06) * Math.PI;       // which facets face the light
       const band = .5 + y / 34 - x / 40;                 // where the light band crosses the card
       const hyp = Math.min(1, Math.hypot(x, y) / 16);
-      const base = photo ? .13 : .2;
+      const base = photo ? 0 : .2;
       for (let i = 0; i < g.length; i += 5) {
         const gx = g[i], gy = g[i + 1], d = g[i + 2], fa = g[i + 3], gs = g[i + 4];
         const u = gx * .62 + gy * .38;
         const inBand = Math.exp(-((u - band) ** 2) / .02);
         const lit = Math.pow(Math.max(0, Math.cos(fa - phase)), 8) * (.3 + inBand * (.5 + hyp * .6));
-        const a = base * (.3 + inBand * .7) + lit;
+        const a = base * (.3 + inBand * .7) + lit * (photo ? Math.min(1, hyp * 1.6) : 1);
         if (a < .045) continue;
         const hue = (fa * 57.3 + u * 220 + phase * 90) % 360;
         ctx.fillStyle = `hsla(${hue}, 90%, ${52 + lit * 40}%, ${Math.min(1, a)})`;
@@ -212,7 +256,7 @@ export function Card3D({ c, name, city, quote, hint = false }: { c: CardData; na
 
   return (
     <div className="v-tcg-wrap">
-      <div ref={ref} className={`v-holo${t.on ? ' on' : ''}${showHint ? ' wobble' : ''}`} role="img"
+      <div ref={ref} className={`v-holo${t.on ? ' on' : ''}${showHint ? ' wobble' : ''}${c.photo ? ' has-photo' : ''}`} role="img"
         aria-label={`${name}'s card: ${c.multi ? `${c.multi.length} challenges` : c.title}, ${Math.floor(c.pct)}% done. “${QUOTES[quote]}”`}
         style={{ ['--rx' as string]: `${t.x}deg`, ['--ry' as string]: `${t.y}deg`, ['--mx' as string]: `${mx}%`, ['--my' as string]: `${my}%`, ['--hyp' as string]: `${Math.min(1, Math.hypot(t.x, t.y) / 16)}` }}
         onPointerDown={(e) => { used(); drag.current = true; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); move(e.clientX, e.clientY); }}

@@ -13,7 +13,11 @@ import type { Activity, Challenge, HabitLog } from '../lib/types';
 import { toneOf } from './palette';
 import { todayPct } from './Rings';
 import { feedApi, forgetCardPhoto, myCardPhoto, QUOTES, uploadCardPhoto, type CardData } from './feedData';
-import { Card3D, shareCardImage } from './ShareCard';
+import { Card3D, canShareFiles, downloadCardImage, shareCardImage } from './ShareCard';
+import { PhotoCrop } from './PhotoCrop';
+
+// The last photo picked (uncropped), so it can be adjusted again without picking it again.
+let original: string | null = null;
 
 /** The card for one challenge as it stood at the end of `on` (default today). */
 export function cardFor(c: Challenge, acts: Activity[], logs: HabitLog[], on = today()): CardData {
@@ -57,6 +61,7 @@ export function CardMaker({ open, onClose, items, start, on = today(), onPosted 
   const [busy, setBusy] = useState(false);
   const [posted, setPosted] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [crop, setCrop] = useState<string | null>(null);
 
   const all = cid === 'all' && items.length > 1 && on === today();
   const c = items.find((x) => x.id === cid) ?? items[0];
@@ -98,18 +103,28 @@ export function CardMaker({ open, onClose, items, start, on = today(), onPosted 
         <div className="v-cm-tools">
           <button className="v-cm-tool" onClick={() => fileRef.current?.click()} disabled={upl}>
             <span className="v-bub"><Icon name="camera" /></span>
-            <span><b>{upl ? 'Adding…' : photo ? 'Change photo' : 'Add your photo'}</b><small>{photo ? 'Shown on all your cards' : 'Make it yours'}</small></span>
+            <span><b>{upl ? 'Adding…' : photo ? 'New photo' : 'Add your photo'}</b><small>{photo ? 'Pick another one' : 'Make it yours'}</small></span>
           </button>
           <button className="v-cm-tool" onClick={() => setQuote((q) => (q + 1) % QUOTES.length)}>
             <span className="v-bub"><Icon name="sync" /></span>
             <span><b>New line</b><small>“{QUOTES[quote]}”</small></span>
           </button>
         </div>
-        {photo ? <button className="link-btn" style={{ alignSelf: 'center' }} onClick={() => { setPhoto(null); forgetCardPhoto(); }}>Remove photo</button> : null}
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={async (e) => {
+        {photo ? (
+          <div className="row" style={{ justifyContent: 'center', gap: 18 }}>
+            <button className="link-btn" onClick={() => setCrop(original ?? photo)}>✂️ Crop and zoom</button>
+            <button className="link-btn" onClick={() => { setPhoto(null); forgetCardPhoto(); }}>Remove photo</button>
+          </div>
+        ) : null}
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => {
           const f = e.target.files?.[0]; e.target.value = '';
           if (!f) return;
-          setUpl(true);
+          if (original?.startsWith('blob:')) URL.revokeObjectURL(original);
+          original = URL.createObjectURL(f);
+          setCrop(original);
+        }} />
+        <PhotoCrop src={crop} open={!!crop} onCancel={() => setCrop(null)} onDone={async (f) => {
+          setCrop(null); setUpl(true);
           try { setPhoto(await uploadCardPhoto(f)); } catch (er) { toast(friendlyError(er)); } finally { setUpl(false); }
         }} />
 
@@ -118,8 +133,11 @@ export function CardMaker({ open, onClose, items, start, on = today(), onPosted 
           try { await feedApi.post({ challenge_id: all ? null : c.id, kind: card.done ? 'finished' : 'progress', quote, card }); setPosted(true); toast('Posted! Your card is in the Feed.'); onPosted?.(); onClose(); }
           catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
         }}><Icon name={posted ? 'check' : 'sparkle'} />{posted ? 'Posted today · next post tomorrow' : 'Post to Feed'}</Button>
-        <Button variant="secondary" onClick={() => shareCardImage(card, name, city, quote).catch(() => toast('Couldn’t make the image. Please try again.'))}><Icon name="download" />Save to phone</Button>
-        <p className="small muted" style={{ margin: 0, textAlign: 'center' }}>One post a day · save as many as you like</p>
+        <div className="add-row">
+          <Button variant="secondary" onClick={() => downloadCardImage(card, name, city, quote).catch(() => toast('Couldn’t make the image. Please try again.'))}><Icon name="download" />Download</Button>
+          {canShareFiles() ? <Button variant="secondary" onClick={() => shareCardImage(card, name, city, quote).catch(() => toast('Couldn’t share the image. Please try again.'))}><Icon name="share" />Share</Button> : null}
+        </div>
+        <p className="small muted" style={{ margin: 0, textAlign: 'center' }}>One post a day · download or share as many as you like</p>
       </div>
     </Sheet>
   );
