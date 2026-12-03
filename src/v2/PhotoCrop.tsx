@@ -38,10 +38,11 @@ export function PhotoCrop({ src, open, onCancel, onDone }: { src: string | null;
   const sc = cover * z, iw = img ? img.width * sc : 0, ih = img ? img.height * sc : 0;
   const clamp = (p: { x: number; y: number }, zz = z) => {
     const w = img ? img.width * cover * zz : 0, h = img ? img.height * cover * zz : 0;
-    const mx = Math.max(0, (w - fw) / 2), my = Math.max(0, (h - fh) / 2);
+    // Bigger than the frame: keep the frame covered. Smaller (zoomed out): it can move anywhere inside the frame.
+    const mx = Math.abs(w - fw) / 2, my = Math.abs(h - fh) / 2;
     return { x: Math.max(-mx, Math.min(mx, p.x)), y: Math.max(-my, Math.min(my, p.y)) };
   };
-  const zoomTo = (zz: number) => { const v = Math.max(1, Math.min(4, zz)); setZ(v); setPos((p) => clamp(p, v)); };
+  const zoomTo = (zz: number) => { const v = Math.max(.3, Math.min(4, zz)); setZ(v); setPos((p) => clamp(p, v)); };
 
   async function done() {
     if (!img) return;
@@ -49,7 +50,14 @@ export function PhotoCrop({ src, open, onCancel, onDone }: { src: string | null;
     const OW = 900, OH = Math.round(OW / CARD_PHOTO_RATIO), k = OW / fw;
     const cv = document.createElement('canvas'); cv.width = OW; cv.height = OH;
     const ctx = cv.getContext('2d')!;
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, OW, OH);
+    // Around a zoomed-out photo: the same photo, enlarged and blurred, so there are no empty edges.
+    // (Drawn tiny and scaled up, which blurs it on every phone, older iPhones included.)
+    const tw = 24, th = Math.round(tw / CARD_PHOTO_RATIO), tmp = document.createElement('canvas'); tmp.width = tw; tmp.height = th;
+    const tc = tmp.getContext('2d')!, bk = Math.max(tw / img.width, th / img.height) * 1.1;
+    tc.drawImage(img, (tw - img.width * bk) / 2, (th - img.height * bk) / 2, img.width * bk, img.height * bk);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(tmp, 0, 0, OW, OH);
+    ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(0, 0, OW, OH);
     ctx.drawImage(img, (fw / 2 + pos.x - iw / 2) * k, (fh / 2 + pos.y - ih / 2) * k, iw * k, ih * k);
     const blob: Blob = await new Promise((r) => cv.toBlob((b) => r(b!), 'image/jpeg', .85));
     setBusy(false);
@@ -61,7 +69,7 @@ export function PhotoCrop({ src, open, onCancel, onDone }: { src: string | null;
       <div className="stack">
         <div>
           <h2 className="h1" style={{ fontSize: 24 }}>Fit your photo</h2>
-          <p className="small muted" style={{ margin: '4px 0 0' }}>Drag to move · pinch or slide to zoom</p>
+          <p className="small muted" style={{ margin: '4px 0 0' }}>Drag to move · pinch or slide to zoom in or out</p>
         </div>
         <div ref={box} className="v-crop" data-nodrag style={{ height: fh }}
           onPointerDown={(e) => {
@@ -79,12 +87,13 @@ export function PhotoCrop({ src, open, onCancel, onDone }: { src: string | null;
           onPointerUp={(e) => { pts.current.delete(e.pointerId); if (pts.current.size < 2) pinch.current = null; if (!pts.current.size) drag.current = null; }}
           onPointerCancel={(e) => { pts.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
           onWheel={(e) => zoomTo(z * (e.deltaY < 0 ? 1.08 : 1 / 1.08))}>
+          {img && z < 1.001 ? <img className="bg" src={img.src} alt="" draggable={false} /> : null}
           {img ? <img src={img.src} alt="" draggable={false} style={{ width: iw, height: ih, transform: `translate(${fw / 2 + pos.x - iw / 2}px, ${fh / 2 + pos.y - ih / 2}px)` }} /> : <div className="v-skel" style={{ padding: 20 }}><span /><span /></div>}
           <div className="grid" aria-hidden="true" />
         </div>
         <label className="v-zoom">
           <Icon name="minus" />
-          <input type="range" min={1} max={4} step={0.01} value={z} onChange={(e) => zoomTo(Number(e.target.value))} aria-label="Zoom" />
+          <input type="range" min={0.3} max={4} step={0.01} value={z} onChange={(e) => zoomTo(Number(e.target.value))} aria-label="Zoom" />
           <Icon name="plus" />
         </label>
         <Button loading={busy} disabled={!img} onClick={done}><Icon name="check" />Use this photo</Button>

@@ -115,26 +115,28 @@ const svgUrl = (inner: string, w: number, h: number, vb = `0 0 ${W} ${H}`) =>
  * middle, and an invitation to join at the bottom, so every shared card also tells people about the app.
  */
 export async function cardImage(c: CardData, name: string, city: string | null, quote: number): Promise<File> {
+  // 9:16 (1080 × 1920): the size of an Instagram story or reel, WhatsApp status and most phone screens.
+  const CVW = 1080, CVH = 1920;
   const cv = document.createElement('canvas');
-  cv.width = 1080; cv.height = 1350;
+  cv.width = CVW; cv.height = CVH;
   const ctx = cv.getContext('2d')!;
-  const g = ctx.createLinearGradient(0, 0, 1080, 1350);
+  const g = ctx.createLinearGradient(0, 0, CVW, CVH);
   g.addColorStop(0, '#3A0F24'); g.addColorStop(.55, '#1E0B18'); g.addColorStop(1, '#0E0A14');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1350);
-  const glow = ctx.createRadialGradient(540, 640, 40, 540, 640, 620);
-  glow.addColorStop(0, 'rgba(232,51,110,.45)'); glow.addColorStop(1, 'rgba(232,51,110,0)');
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, 1080, 1350);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, CVW, CVH);
+  const glow = ctx.createRadialGradient(540, 950, 60, 540, 950, 820);
+  glow.addColorStop(0, 'rgba(232,51,110,.42)'); glow.addColorStop(1, 'rgba(232,51,110,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, CVW, CVH);
   const font = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-  // Header: logo + app name
+  // Header (kept below the top 250 px, where Instagram puts its own bar)
   const logo = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(appIcon));
-  ctx.save(); ctx.beginPath(); ctx.roundRect(70, 48, 92, 92, 24); ctx.clip(); ctx.drawImage(logo, 70, 48, 92, 92); ctx.restore();
-  ctx.fillStyle = '#fff'; ctx.font = `800 46px ${font}`; ctx.textBaseline = 'alphabetic';
-  ctx.fillText('Namdhari Fitness Connect', 186, 98);
-  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `600 27px ${font}`;
-  ctx.fillText('Fitness and healthy-habit challenges for the sangat', 186, 134);
+  ctx.save(); ctx.beginPath(); ctx.roundRect(90, 172, 104, 104, 28); ctx.clip(); ctx.drawImage(logo, 90, 172, 104, 104); ctx.restore();
+  ctx.fillStyle = '#fff'; ctx.font = `800 50px ${font}`; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('Namdhari Fitness Connect', 220, 226);
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `600 29px ${font}`;
+  ctx.fillText('Fitness and healthy-habit challenges', 220, 266);
   // The card
-  const CH = 1010, S = CH / H, CW = W * S, X = (1080 - CW) / 2, Y = 172;
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 60; ctx.shadowOffsetY = 24;
+  const CW = 900, S = CW / W, CH = H * S, X = (CVW - CW) / 2, Y = 330;
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 70; ctx.shadowOffsetY = 28;
   ctx.fillStyle = '#000'; ctx.beginPath(); ctx.roundRect(X, Y, CW, CH, 34 * S); ctx.fill(); ctx.restore();
   let photo: HTMLImageElement | null = null;
   if (c.photo) { try { photo = await loadImg(c.photo, true); } catch { photo = null; } }
@@ -148,12 +150,14 @@ export async function cardImage(c: CardData, name: string, city: string | null, 
   ctx.drawImage(await loadImg(svgUrl(panelsSvg(c, name, city, quote) + multiBrand(c), W, H)), X, Y, CW, CH);
   const [lx, ly, ls] = c.multi ? [50, 808, 32] : [46, 785, 44];
   ctx.drawImage(logo, X + lx * S, Y + ly * S, ls * S, ls * S);
-  // Footer: invitation
+  // Footer invitation (kept above the bottom 250 px, where the reply bar sits)
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#fff'; ctx.font = `800 34px ${font}`;
-  ctx.fillText('Join the challenge on Namdhari Fitness Connect', 540, 1252);
-  ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.font = `600 25px ${font}`;
-  ctx.fillText('Walk · run · ride · healthy habits · together', 540, 1294);
+  ctx.fillStyle = '#fff'; ctx.font = `800 40px ${font}`;
+  ctx.fillText('Join the challenge on', 540, Y + CH + 96);
+  ctx.fillStyle = '#FF6E9C'; ctx.font = `900 52px ${font}`;
+  ctx.fillText('Namdhari Fitness Connect', 540, Y + CH + 158);
+  ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.font = `600 28px ${font}`;
+  ctx.fillText('Walk · run · ride · healthy habits · together', 540, Y + CH + 206);
   const blob: Blob = await new Promise((r) => cv.toBlob((b) => r(b!), 'image/png'));
   return new File([blob], `${(c.multi ? 'my-challenges' : c.title).replace(/[^\w]+/g, '-').toLowerCase()}-card.png`, { type: 'image/png' });
 }
