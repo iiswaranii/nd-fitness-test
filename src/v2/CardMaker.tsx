@@ -13,14 +13,15 @@ import type { Activity, Challenge, HabitLog } from '../lib/types';
 import { toneOf } from './palette';
 import { todayPct } from './Rings';
 import { feedApi, forgetCardPhoto, myCardPhoto, QUOTES, uploadCardPhoto, type CardData, type CardLayout } from './feedData';
-import { Card3D, canShareFiles, downloadCardImage, LAYOUTS, shareCardImage } from './ShareCard';
-import { PhotoCrop } from './PhotoCrop';
+import { Card3D, canShareFiles, downloadCardImage, LAYOUTS, overlaySvg, shareCardImage } from './ShareCard';
+import { cropPhoto, FIT0, loadPhoto, PhotoCrop, type Fit } from './PhotoCrop';
 
 const LAY_KEY = 'ndf-card-layout';
 const savedLayout = (): number => { try { const i = LAYOUTS.findIndex((l) => l.id === localStorage.getItem(LAY_KEY)); return i < 0 ? 0 : i; } catch { return 0; } };
 
 // The last photo picked (uncropped), so it can be adjusted again without picking it again.
 let original: string | null = null;
+let lastFit: Fit = FIT0; // and how it was placed, so "Adjust photo" opens where you left it
 
 /** The card for one challenge as it stood at the end of `on` (default today). */
 export function cardFor(c: Challenge, acts: Activity[], logs: HabitLog[], on = today()): CardData {
@@ -94,6 +95,14 @@ export function CardMaker({ open, onClose, items, start, on = today(), onPosted 
   }, [c, all, items, allActivities, logs, photo, on, layout]);
   if (!c || !card) return null;
 
+  /** Show the photo on the card at once, then swap in the uploaded copy. */
+  async function applyPhoto(f: File) {
+    const local = URL.createObjectURL(f);
+    setPhoto(local);
+    const url = await uploadCardPhoto(f);
+    setPhoto(url); setTimeout(() => URL.revokeObjectURL(local), 3000);
+  }
+
   return (
     <Sheet open={open} onClose={onClose} label="Your card">
       <div className="stack">
@@ -138,21 +147,26 @@ export function CardMaker({ open, onClose, items, start, on = today(), onPosted 
         </div>
         {photo ? (
           <div className="row" style={{ justifyContent: 'center', gap: 18 }}>
-            <button className="link-btn" onClick={() => setCrop(original ?? photo)}>✂️ Crop and zoom</button>
+            <button className="link-btn" onClick={() => setCrop(original ?? photo)}>✂️ Adjust photo</button>
             <button className="link-btn" onClick={() => { setPhoto(null); forgetCardPhoto(); }}>Remove photo</button>
           </div>
         ) : null}
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => {
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={async (e) => {
           const f = e.target.files?.[0]; e.target.value = '';
           if (!f) return;
           if (original?.startsWith('blob:')) URL.revokeObjectURL(original);
-          original = URL.createObjectURL(f);
-          setCrop(original);
+          original = URL.createObjectURL(f); lastFit = FIT0;
+          // Straight onto the card (filling it); "Adjust photo" then fine-tunes it with the card on top.
+          setUpl(true);
+          try { await applyPhoto(await cropPhoto(await loadPhoto(original), FIT0)); toast('Photo added. Tap “Adjust photo” to move or zoom it.'); }
+          catch (er) { toast(friendlyError(er)); } finally { setUpl(false); }
         }} />
-        <PhotoCrop src={crop} open={!!crop} onCancel={() => setCrop(null)} onDone={async (f) => {
-          setCrop(null); setUpl(true);
-          try { setPhoto(await uploadCardPhoto(f)); } catch (er) { toast(friendlyError(er)); } finally { setUpl(false); }
-        }} />
+        <PhotoCrop src={crop} open={!!crop} initial={original ? lastFit : FIT0} overlay={overlaySvg(card, name, city, quote)}
+          onCancel={() => setCrop(null)} onDone={async (f, fit) => {
+            setCrop(null); setUpl(true);
+            if (original) lastFit = fit;
+            try { await applyPhoto(f); } catch (er) { toast(friendlyError(er)); } finally { setUpl(false); }
+          }} />
 
         <Button loading={busy} disabled={posted} onClick={async () => {
           setBusy(true);
