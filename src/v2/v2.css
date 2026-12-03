@@ -846,3 +846,19 @@ span.v-num { font: inherit !important; letter-spacing: inherit !important; color
 .v-zoom { display: flex; align-items: center; gap: 12px; color: var(--muted); }
 .v-zoom input { flex: 1; accent-color: var(--sun); }
 .v-zoom .ic { width: 18px; height: 18px; }
+
+/* Pull to refresh: the app's three rings */
+.ptr-ind { width: 46px; height: 46px; margin-left: -23px; }
+.ptr-rings { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); overflow: visible; }
+.ptr-rings .pr { transform-origin: 17px 17px; transform-box: view-box; }
+.ptr-busy .ptr-rings .pa { stroke-dashoffset: 0 !important; }
+.ptr-busy .ptr-rings .pr0 .pa { stroke-dasharray: 34 54; }
+.ptr-busy .ptr-rings .pr1 .pa { stroke-dasharray: 24 39; }
+.ptr-busy .ptr-rings .pr2 .pa { stroke-dasharray: 14 24; }
+.ptr-busy .ptr-rings .pr0 { animation: ptr-spin 1s linear infinite; }
+.ptr-busy .ptr-rings .pr1 { animation: ptr-spin .8s linear infinite reverse; }
+.ptr-busy .ptr-rings .pr2 { animation: ptr-spin .6s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+.ptr-ready .ptr-rings { animation: v-pop .35s var(--ease); }
+.ptr-done .ptr-rings { opacity: .25; }
+.ptr-done .ptr-icon { position: relative; z-index: 1; }

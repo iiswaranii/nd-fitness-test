@@ -66,16 +66,24 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
     };
   }, [onRefresh]);
 
-  const C = 2 * Math.PI * 13;
+  // The app's three rings (pink, green, gold): they fill as you pull, then spin while loading.
+  const R = [14, 10, 6], COL = ['#FF3D7F', '#00E070', '#FFB020'];
   return (
     <div className={`ptr ptr-${state}`} ref={ref}>
       <div className="ptr-ind" aria-hidden="true">
-        <svg viewBox="0 0 32 32" className="ptr-ring">
-          <circle cx="16" cy="16" r="13" fill="none" stroke="var(--line-strong)" strokeWidth="2.5" />
-          <circle cx="16" cy="16" r="13" fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round"
-            strokeDasharray={C} style={{ strokeDashoffset: `calc(${C}px * (1 - var(--pp, 0)))` }} transform="rotate(-90 16 16)" className="ptr-arc" />
+        <svg viewBox="0 0 34 34" className="ptr-rings">
+          {R.map((r, i) => {
+            const C = 2 * Math.PI * r;
+            return (
+              <g key={r} className={`pr pr${i}`}>
+                <circle cx="17" cy="17" r={r} fill="none" stroke={COL[i]} strokeOpacity=".18" strokeWidth="3" />
+                <circle cx="17" cy="17" r={r} fill="none" stroke={COL[i]} strokeWidth="3" strokeLinecap="round" strokeDasharray={C}
+                  style={{ strokeDashoffset: `calc(${C}px * (1 - min(1, max(0, var(--pp, 0) * 1.35 - ${i * .17}))))` }} transform="rotate(-90 17 17)" className="pa" />
+              </g>
+            );
+          })}
         </svg>
-        {state === 'done' ? <Icon name="check" className="ic ptr-icon" /> : <Icon name="download" className="ic ptr-icon ptr-arrow" />}
+        {state === 'done' ? <Icon name="check" className="ic ptr-icon" /> : null}
       </div>
       <span className="sr-only" role="status">{state === 'busy' ? 'Refreshing' : state === 'done' ? 'Updated' : ''}</span>
       <div className="ptr-body">{children}</div>
