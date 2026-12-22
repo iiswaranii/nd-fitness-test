@@ -46,6 +46,7 @@ export function ManualActivitySheet({ open, onClose, start = 'choose' }: { open:
   }, [open, start]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
+  const [hint, setHint] = useState<string | null>(null);
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     setSource('screenshot'); setErr(null); setStep('reading'); setProgress(0);
@@ -58,7 +59,7 @@ export function ManualActivitySheet({ open, onClose, start = 'choose' }: { open:
       if (g.steps !== null && g.sport !== 'ride') { setSteps(String(g.steps)); got.push(`${g.steps.toLocaleString('en-IN')} steps`); }
       if (g.km !== null) { setKm(String(g.km)); got.push(`${g.km} km`); }
       if (g.minutes !== null) { setHh(String(Math.floor(g.minutes / 60) || '')); setMm(String(g.minutes % 60)); got.push(`${g.minutes} min`); }
-      setFound(got);
+      setFound(got); setHint(got.length ? null : g.hint ?? null);
     } catch (e) {
       setFound([]);
       setErr(/load|internet/i.test(String((e as Error)?.message)) ? 'Couldn’t load the screenshot reader. Check your internet and try again.' : 'We couldn’t read this picture. Please type the numbers below.');
@@ -124,7 +125,7 @@ export function ManualActivitySheet({ open, onClose, start = 'choose' }: { open:
           {source === 'screenshot' ? (
             <div className="shot-found">
               {preview ? <img className="shot-thumb" src={preview} alt="" /> : null}
-              <p className="small">{found?.length ? <>We found <b>{found.join(', ')}</b>. Please check and fix anything that’s off.</> : 'We couldn’t find steps or distance in this picture. Please type them below.'}</p>
+              <p className="small">{found?.length ? <>We found <b>{found.join(', ')}</b>. Please check and fix anything that’s off.</> : (hint ?? 'We couldn’t find steps or distance in this picture. Please type them below.')}</p>
             </div>
           ) : null}
           <div className="field">

@@ -131,7 +131,7 @@ export function DaySheet({ c, date, onClose, acts, edits, setEdits, onCard }: {
       if (g.km !== null) setKm(String(g.km));
       if (g.steps !== null && !ride) setSteps(String(g.steps));
       if (g.minutes !== null) { setHh(String(Math.floor(g.minutes / 60) || '')); setMm(String(g.minutes % 60)); }
-      if (g.km === null && g.steps === null) setErr('We couldn’t find the numbers. Please type them below.');
+      if (g.km === null && g.steps === null) setErr(g.hint ?? 'We couldn’t find the numbers. Please type them below.');
     } catch (e) { setErr(/load|internet/i.test(String((e as Error)?.message)) ? 'Couldn’t load the screenshot reader. Check your internet and try again.' : 'We couldn’t read this picture. Please type the numbers below.'); }
     setReading(null);
   };

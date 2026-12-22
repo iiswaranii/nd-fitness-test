@@ -52,7 +52,7 @@ export function AddLinkSheet({ open, onClose, forChallenge }: { open: boolean; o
       if (g.km !== null) { setKm(String(g.km)); got.push(`${g.km} km`); }
       if (g.seconds !== null) { const t = g.seconds; setHh(String(Math.floor(t / 3600))); setMm(String(Math.floor((t % 3600) / 60))); setSs(String(t % 60)); got.push(fmtHms(t)); }
       setShotNote(got.length ? `From your screenshot: ${got.join(' · ')}. Check they match Strava.` : null);
-      if (!got.length) setErr('We couldn’t find the distance and time in that picture. Please type them below.');
+      if (!got.length) setErr(g.hint ?? 'We couldn’t find the distance and time in that picture. Please type them below.');
     } catch (e) {
       setErr(/load|internet/i.test(String((e as Error)?.message)) ? 'Couldn’t load the screenshot reader. Check your internet and try again.' : 'We couldn’t read that picture. Please type the numbers below.');
     }

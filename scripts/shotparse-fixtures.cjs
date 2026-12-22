@@ -25,6 +25,13 @@ const F = [
  ['Status-bar clock only', '12:36\nSomething else here', { km: null, seconds: null, steps: null }],
  ['Hindi labels', 'कदम\n7,596\nदूरी\n5.61 km', { km: 5.61, steps: 7596 }],
  ['Decimal comma', 'Distance\n5,61 km\nSteps\n7.596', { km: 5.61, steps: 7596 }],
+ ['Strava sticker: pills', 'STRAVA | DEC 22, 2026\nDISTANCE 5.01 KM | STEPS 6,176\nTIMEIH3M | CAL 243 CAL\nAVGHR118BPM | MAXHR132 BPM', { km: 5.01, steps: 6176, seconds: 3780 }],
+ ['Strava sticker: list', 'STRAVA\nDistance\n5.01 km\nSteps\n6,176\nTime\n1h 3m\nCal\n243 Cal\nAvg HR\n118 bpm\nMax HR\n132 bpm', { km: 5.01, steps: 6176, seconds: 3780 }],
+ ['Strava sticker: stack, labels lost', '5.01 km\n6,176\n1h 3m\nSTRAVA', { km: 5.01, steps: 6176, seconds: 3780 }],
+ ['Strava sticker: splits', 'KM Splits\n1 12:10\n2 12:21\n3 13:07\n4 12:43\n5 12:49\nSTRAVA', { km: null, steps: null, seconds: null }],
+ ['Strava ride: elev + speed', 'Evening Ride STRAVA\nDistance Elev Gain Time\n24.6 km 86 m 1h 12m\nAvg Speed\n20.5 km/h', { km: 24.6, seconds: 4320 }],
+ ['Strava run: miles + pace', 'Distance\n3.12 mi\nPace\n9:58 /mi\nTime\n31m 8s', { km: 5.02, seconds: 1868 }],
+ ['Misread steps vs distance', 'Distance\n5.04 km\nSteps\n76\nTime\n1h 3m', { km: 5.04, steps: null, seconds: 3780 }],
 ];
 let pass = 0;
 for (const [name, text, exp] of F) {

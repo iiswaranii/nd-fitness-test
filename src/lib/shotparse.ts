@@ -20,6 +20,8 @@ export type ShotGuess = {
   /** Whole minutes (rounded) and the exact seconds, when the screen shows them. */
   minutes: number | null; seconds: number | null;
   sport: Sport | null; date: string | null; app: string | null; text: string;
+  /** Why nothing useful was found, when we can tell (e.g. a Strava splits picture). */
+  hint?: string | null;
   /** Text height (px) of each number as read, used to pick the better of two readings. */
   h?: { steps?: number; km?: number; seconds?: number };
   /** The cells as read, one line per row (for checking what the reader saw). */
@@ -45,7 +47,7 @@ const LABELS: [RegExp, Kind, number][] = [
   [/^(distance|dist|total distance|walking ?\+ ?running distance|walking running distance|walk distance|run distance|kilomet(?:er|re)s|km|kms|miles|mi|दूरी)$/, 'km', 5],
   [/^(walking|running|cycling|riding)$/, 'km', 1],      // "5.6 mi / Walking" on dashboard tiles
   [/^(steps?|step count|total steps|steps today|daily steps|कदम)$/, 'steps', 5],
-  [/^(calories|cal|kcal|active calories|total calories|energy|active energy|active kilocalories|kilocalories|move|pace|avg pace|average pace|avg\.? pace|speed|avg speed|average speed|max speed|elevation|elev gain|elevation gain|elev|heart rate|avg heart rate|avg hr|bpm|cadence|floors|floors climbed|stand|heart pts|heart points|relative effort|achievements|kudos|goal|remaining|this week|activities|sleep|weight|spo2|stress|bmi)$/, 'other', 0],
+  [/^(calories|cal|kcal|active calories|total calories|energy|active energy|active kilocalories|kilocalories|move|pace|avg pace|average pace|avg\.? pace|speed|avg speed|average speed|max speed|elevation|elev gain|elevation gain|elev|heart rate|avg heart rate|avg hr|max hr|max heart rate|bpm|cadence|power|avg power|weighted avg power|energy output|total work|max speed|moving pace|avg elapsed pace|floors|floors climbed|stand|heart pts|heart points|relative effort|achievements|kudos|goal|remaining|this week|activities|sleep|weight|spo2|stress|bmi)$/, 'other', 0],
 ];
 const norm = (s: string) => s.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[.:·•|]/g, ' ').replace(/\s+/g, ' ').trim();
 function labelOf(s: string): { kind: Kind; pri: number } | null {
@@ -114,10 +116,14 @@ export function cleanOcr(raw: string): string {
     .replace(/\u00a0/g, ' ')
     .replace(/(?<=\d)[Oo](?=\d)/g, '0').replace(/(?<![A-Za-z])[Oo](?=[.,]\d)/g, '0')        // "O.1km" → "0.1km"
     .replace(/(?<=\d)[lI|](?=\d)/g, '1')
+    .replace(/(?<=\b\d{1,3})\/(?=\d{1,2}\s*(?:km|mi)\b)/gi, '.')                                 // "2/04 km" → "2.04 km"
+    .replace(/(?<=\b\d{1,3}),\s+(?=\d{3}\b)/g, ',')                                               // "7, 596" → "7,596"
     .replace(/(?<=(?:^|[^\d.,:])\d{1,3})\s*[’'‘`]\s*(?=\d{3}(?!\d))/g, ',')                   // "7 ’ 596" → "7,596"
     .replace(/(?<=\d)\s+1(?=\d{1,3}(?:,\d{3})+\b)/g, ' /')                                       // "7,596 16,000" → "7,596 /6,000" (goal)
     .replace(/(?<=\d\s?h\s?)[éèbG](?=\s?m)/g, '6').replace(/(?<=\d\s?h\s?)[S§](?=\s?m)/g, '5')   // "1hém" → "1h6m"
     .replace(/(?<=\d[.,]\d)%(?=\s*km)/g, '4')                                                // "2.0% km" → "2.04 km"
+    .replace(/\b(time|duration)\s*[Il|](?=\s*h\s*\d)/gi, '$1 1')                                  // "TIMEIH3M" → "TIME 1H3M"
+    .replace(/\b(TIME|DISTANCE|DIST|STEPS|CAL|CALORIES|ELEV|ELEV GAIN|PACE|SPEED|AVG SPEED|DURATION)(?=\d)/gi, '$1 ')  // "DISTANCE5.01 KM" (Strava pills)
     .replace(/(?<=\d)\s*Kms?\b/g, (x) => x.toLowerCase());
 }
 
@@ -341,6 +347,8 @@ const APPS: [RegExp, string][] = [
   [/pacer/i, 'Pacer'], [/adidas running|runtastic/i, 'adidas Running'], [/map ?my ?(walk|run|ride)/i, 'MapMy'],
 ];
 
+const sportHint = (t: string) => (/\b(cycl|bike|biking|ride|riding)/i.test(t) ? 'ride' : null);
+
 /** The main entry: read cells (with positions when the recogniser gives them) and the full text. */
 export function parseShot(lines: Cell[][], fullText: string): ShotGuess {
   const t = cleanOcr(fullText);
@@ -376,12 +384,30 @@ export function parseShot(lines: Cell[][], fullText: string): ShotGuess {
   }
   if (seconds !== null && (seconds < 30 || seconds > 86400)) seconds = null;
 
+  // Strava stacks (Distance / Steps / Time with the small labels lost): a plain whole number next to the
+  // distance, at a believable steps-per-km, is the steps.
+  if (steps === null && km !== null && kmLine >= 0) {
+    const near = lines.slice(Math.max(0, kmLine - 3), kmLine + 4).flat().filter((c) => !used.has(c) || c.line === kmLine);
+    const n = near.flatMap((c) => valuesIn(c.text)).filter((v) => v.t === 'num' && !v.dec && v.n >= 100 && v.n <= 100000 && v.n / km > 400 && v.n / km < 3500);
+    if (n.length === 1) steps = n[0].n;
+  }
+
+  // A steps count that can't go with the distance (e.g. "76" for 5 km) is a misreading: keep the distance.
+  if (steps !== null && km !== null && sportHint(t) !== 'ride' && (steps / km < 300 || steps / km > 4000)) steps = null;
+
+  // A Strava "Splits" picture has paces per km, not the walk's distance or time.
+  let hint: string | null = null;
+  if (/\bsplits\b/i.test(t) && km === null) {
+    seconds = null; steps = null;
+    hint = 'This Strava picture shows splits only. Please use the one with Distance and Time, or type them below.';
+  }
+
   const sport: Sport | null = /\b(cycl|bike|biking|ride|riding)/i.test(t) ? 'ride' : /\b(run|running|jog)/i.test(t) ? 'run' : /\b(walk|walking|steps|hike|hiking)/i.test(t) ? 'walk' : null;
   return {
     steps, km: km === null ? null : Math.round(km * 100) / 100,
     seconds: seconds === null ? null : Math.round(seconds), minutes: seconds === null ? null : Math.round(seconds / 60),
     sport, date: dateOf(t), app: APPS.find(([re]) => re.test(t))?.[1] ?? null, text: t,
-    h, rows: lines.map((r) => r.map((c) => c.text).join(' ║ ')),
+    hint, h, rows: lines.map((r) => r.map((c) => c.text).join(' ║ ')),
   };
 }
 
@@ -415,5 +441,5 @@ export function mergeGuesses(a: ShotGuess, b: ShotGuess, scaleB: number): ShotGu
   const km = pick('km', (v) => fits(a.steps ?? b.steps, v));
   const steps = pick('steps', (v) => fits(v, km));
   const seconds = pick('seconds', () => true);
-  return { ...a, km, steps, seconds, minutes: seconds === null ? null : Math.round(seconds / 60), sport: a.sport ?? b.sport, date: a.date ?? b.date, app: a.app ?? b.app, text: a.text + '\n' + b.text };
+  return { ...a, km, steps, seconds, minutes: seconds === null ? null : Math.round(seconds / 60), sport: a.sport ?? b.sport, date: a.date ?? b.date, app: a.app ?? b.app, hint: km === null && steps === null ? (a.hint ?? b.hint ?? null) : null, text: a.text + '\n' + b.text };
 }
