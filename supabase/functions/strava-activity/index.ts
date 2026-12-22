@@ -141,11 +141,13 @@ Deno.serve(async (req) => {
           const local = Date.parse(facts.startLocal.slice(0, 19) + 'Z') / 1000;
           if (Number.isFinite(local)) { const gap = (((st!.startUtc - local) % 900) + 900) % 900; partial = gap > 90 && gap < 810; }
         }
+        // Since December 2026 Strava shares neither numbers nor the route of a link with anyone who isn't logged in
+        // (embed card 403, Flyby empty), so this is the usual case now: the member fills them in from a screenshot.
         return json({ needsStats: true, preview: {
           id, title, sportType, sport, date, time, athleteName,
           km: ok ? st!.distanceM / 1000 : null,
           seconds: ok ? (st!.movingS || st!.elapsedS) : null,
-          measured: ok, partial,
+          measured: ok, partial, hidden: !ok,
         } });
       } else {
         // ---- 3b. no Strava numbers available: the member typed them ----
@@ -160,7 +162,7 @@ Deno.serve(async (req) => {
         source = 'manual';
       }
       // ---- ownership ----
-      if (!ownerKnown(athleteId)) return json({ error: 'We couldn’t confirm on Strava who recorded this activity. Make sure your Strava profile is linked (Activity → Strava link → profile), or add it with Upload / Manual instead.', canUseManual: true }, 403);
+      if (!ownerKnown(athleteId)) return json({ error: `Strava shows this activity by ${athleteName ?? 'someone else'}, but your linked Strava profile is ${me?.strava_athlete_name ?? 'not set'}. You can only add your own activities. If this one is yours, link your Strava profile again (Profile → Strava), or add it with a screenshot instead.`, canUseManual: true }, 403);
       if (!ownerOk(athleteId)) return notMine(athleteName);
       ownerChecked = true;
     }

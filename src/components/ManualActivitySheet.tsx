@@ -59,9 +59,9 @@ export function ManualActivitySheet({ open, onClose, start = 'choose' }: { open:
       if (g.km !== null) { setKm(String(g.km)); got.push(`${g.km} km`); }
       if (g.minutes !== null) { setHh(String(Math.floor(g.minutes / 60) || '')); setMm(String(g.minutes % 60)); got.push(`${g.minutes} min`); }
       setFound(got);
-    } catch {
+    } catch (e) {
       setFound([]);
-      setErr('We couldn’t read this picture. Please type the numbers below.');
+      setErr(/load|internet/i.test(String((e as Error)?.message)) ? 'Couldn’t load the screenshot reader. Check your internet and try again.' : 'We couldn’t read this picture. Please type the numbers below.');
     }
     setStep('form');
   };

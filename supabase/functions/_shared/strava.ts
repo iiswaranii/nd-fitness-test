@@ -216,7 +216,8 @@ export async function resolveLink(url: string, kind: 'activities' | 'athletes'):
 export function athleteNameFromPage(html: string): string | null {
   const t = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1];
   if (!t) return null;
-  const n = decode(t).replace(/\s*\|\s*Strava.*$/i, '').trim();
+  // "Swaran Singh | Strava Athlete Profile" · "Signup for free to see more about Swaran Singh | Strava"
+  const n = decode(t).replace(/\s*\|\s*Strava.*$/i, '').replace(/^.*?\bsee more (?:about|of)\s+/i, '').trim();
   return n && !/^strava/i.test(n) ? n : null;
 }
 
@@ -307,8 +308,9 @@ export function parsePageFacts(html: string): PageFacts | null {
 }
 
 /** Same person? Compares names the way Strava shows them ("Arvinder Singh Rooprai"), ignoring case and spacing. */
+const plainName = (s: string) => s.replace(/^.*?\bsee more (?:about|of)\s+/i, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export const sameName = (a: string | null | undefined, b: string | null | undefined) =>
-  !!a && !!b && a.trim().toLowerCase().replace(/\s+/g, ' ') === b.trim().toLowerCase().replace(/\s+/g, ' ');
+  !!a && !!b && !!plainName(a) && plainName(a) === plainName(b);
 
 /**
  * Strava Labs "Flyby" (nene.strava.com) still serves the GPS track of public activities without a login.

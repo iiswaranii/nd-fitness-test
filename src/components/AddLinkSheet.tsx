@@ -1,6 +1,6 @@
 import { ManualActivitySheet } from './ManualActivitySheet';
 import { celebrate } from '../lib/celebrate';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Sheet } from './Sheet';
 import { Button, ErrorText } from './Form';
 import { Icon } from './Icon';
@@ -12,6 +12,7 @@ import { useSession } from '../lib/session';
 import { friendlyError } from '../lib/errors';
 import { addDays, fmtDay, fmtHms, fmtKm, fmtKmExact, today } from '../lib/dates';
 import { SPORTS, type Challenge, type Sport } from '../lib/types';
+import { readScreenshot } from '../lib/readshot';
 
 /**
  * Paste a Strava activity link (Strava → activity → Share → Copy link).
@@ -33,10 +34,30 @@ export function AddLinkSheet({ open, onClose, forChallenge }: { open: boolean; o
   const [ss, setSs] = useState('');
   const [sport, setSport] = useState<Sport>('walk');
   const [date, setDate] = useState(today());
+  const [reading, setReading] = useState<number | null>(null);
+  const [shotNote, setShotNote] = useState<string | null>(null);
+  const shotRef = useRef<HTMLInputElement>(null);
   const linked = !!profile?.strava_athlete_id;
   const athlete = linked ? profile?.strava_athlete_name ?? 'your Strava profile' : null;
 
-  const reset = () => { setUrl(''); setPreview(null); setKm(''); setHh(''); setMm(''); setSs(''); setErr(null); setDate(today()); setSport('walk'); };
+  const reset = () => { setUrl(''); setPreview(null); setKm(''); setHh(''); setMm(''); setSs(''); setErr(null); setDate(today()); setSport('walk'); setShotNote(null); setReading(null); };
+
+  /** Strava's share image or activity screen → distance and time (read on the phone; the member checks them). */
+  const fromShot = async (f?: File) => {
+    if (!f) return;
+    setErr(null); setShotNote(null); setReading(0);
+    try {
+      const g = await readScreenshot(f, (p) => setReading(p));
+      const got: string[] = [];
+      if (g.km !== null) { setKm(String(g.km)); got.push(`${g.km} km`); }
+      if (g.seconds !== null) { const t = g.seconds; setHh(String(Math.floor(t / 3600))); setMm(String(Math.floor((t % 3600) / 60))); setSs(String(t % 60)); got.push(fmtHms(t)); }
+      setShotNote(got.length ? `From your screenshot: ${got.join(' · ')}. Check they match Strava.` : null);
+      if (!got.length) setErr('We couldn’t find the distance and time in that picture. Please type them below.');
+    } catch (e) {
+      setErr(/load|internet/i.test(String((e as Error)?.message)) ? 'Couldn’t load the screenshot reader. Check your internet and try again.' : 'We couldn’t read that picture. Please type the numbers below.');
+    }
+    setReading(null);
+  };
   const close = () => { reset(); onClose(); };
 
   const paste = async () => {
@@ -158,9 +179,18 @@ export function AddLinkSheet({ open, onClose, forChallenge }: { open: boolean; o
             ) : preview.measured ? (
               <p className="small muted">We measured this from the activity’s route. Check it matches Strava and fix anything that’s off, then save.</p>
             ) : (
-              <p className="small muted">We couldn’t measure this activity’s route (for example a treadmill walk). Type the distance and time as Strava shows them.</p>
+              <p className="small muted">Strava doesn’t share the distance and time of a link. Add a screenshot of this activity from Strava and we’ll fill them in, or type them as Strava shows them.</p>
             )}
           </div>
+          {!preview.measured ? (
+            <>
+              <input ref={shotRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; fromShot(f); }} />
+              <Button type="button" variant="ghost" loading={reading !== null} onClick={() => shotRef.current?.click()}>
+                {reading !== null ? `Reading the screenshot… ${Math.round(reading * 100)}%` : <><Icon name="camera" className="ic" />{shotNote ? 'Use another screenshot' : 'Fill from a screenshot'}</>}
+              </Button>
+              {shotNote ? <p className="small strong" style={{ color: 'var(--good)' }}>{shotNote}</p> : null}
+            </>
+          ) : null}
           {forChallenge?.sport && sport !== forChallenge.sport ? (
             <p className="notice">This is a {SPORTS[sport].verb.toLowerCase()}, so it won’t count toward {forChallenge.title}. It still counts for any {SPORTS[sport].verb.toLowerCase()} challenge you’ve joined.</p>
           ) : null}
