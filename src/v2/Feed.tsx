@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Page } from '../components/Page';
 import { Avatar } from '../components/Avatar';
@@ -33,6 +33,8 @@ export default function Feed() {
   const { allActivities, logs } = useStore();
   const joined = challenges.filter((c) => c.joined && (status(c) === 'active' || status(c) === 'finished'));
   const mine = cardable(challenges, allActivities, logs);
+  /** The one card shown in 3D (lifted); all others are still. */
+  const [open, setOpen] = useState<string | null>(null);
   const cheer = async (p: Post) => {
     const on = !p.cheered;
     setPosts((ps) => ps!.map((x) => (x.id === p.id ? { ...x, cheered: on, cheers: x.cheers + (on ? 1 : -1) } : x)));
@@ -85,10 +87,13 @@ export default function Feed() {
                   <div className="grow"><b>{p.mine ? 'You' : p.name}</b><span>{p.city ? `${p.city} · ` : ''}{ago(p.created_at)}</span></div>
                   {p.mine ? <button className="icon-btn" aria-label="Remove your post" onClick={async () => { try { await feedApi.remove(p); load(); toast('Post removed'); } catch (e) { toast(friendlyError(e)); } }}><Icon name="trash" /></button> : null}
                 </div>
-                <Card3D c={p.card} name={p.name} city={p.city} quote={p.quote} hint={i === 0} />
+                <FeedCard p={p} up={open === p.id} onAway={() => setOpen((o) => (o === p.id ? null : o))} />
                 <div className="v-post-a">
                   <button className="v-cheer" aria-pressed={p.cheered} onClick={() => cheer(p)} disabled={p.mine} aria-label={`${p.cheered ? 'Cheered' : 'Cheer'} ${p.name}. ${p.cheers} cheers`}>
                     <span className="e" aria-hidden="true">👏</span>{p.cheers ? p.cheers : ''} {p.cheered ? 'Cheered' : p.mine ? 'cheers' : 'Cheer'}
+                  </button>
+                  <button className="v-cheer v-view" aria-pressed={open === p.id} onClick={() => setOpen((o) => (o === p.id ? null : p.id))}>
+                    <span className="e" aria-hidden="true">✨</span>{open === p.id ? 'Done' : 'View card'}
                   </button>
                   <span className="grow" />
                   {p.mine ? <button className="v-cheer" onClick={() => shareCardImage(p.card, p.name, p.city, p.quote).catch(() => toast('Couldn’t make the image. Please try again.'))}><Icon name="download" />Save</button> : null}
@@ -167,5 +172,26 @@ function AnnounceSheet({ open, onClose, onPosted }: { open: boolean; onClose: ()
         }}><Icon name="bell" />Post announcement</Button>
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * A card in the Feed: a still, premium print while scrolling (light, and nothing happens if a thumb brushes it).
+ * "View card" lifts it out in 3D with its shine and glitter; it settles back once it scrolls mostly out of view.
+ */
+function FeedCard({ p, up, onAway }: { p: Post; up: boolean; onAway: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const away = useRef(onAway);
+  away.current = onAway;
+  useEffect(() => {
+    if (!up || !ref.current) return;
+    const io = new IntersectionObserver(([e]) => { if (e.intersectionRatio < .45) away.current(); }, { threshold: [0, .45, 1] });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [up]);
+  return (
+    <div ref={ref} className={`v-fcard${up ? ' up' : ''}`}>
+      <Card3D c={p.card} name={p.name} city={p.city} quote={p.quote} live={up} showcase={up} scrollable />
+    </div>
   );
 }

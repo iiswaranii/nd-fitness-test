@@ -15,6 +15,99 @@ const HEX: Record<string, [string, string]> = {
   violet: ['#A660EE', '#4B1A85'], mint: ['#2DBF6C', '#0B5A30'], sand: ['#C99550', '#5E3E14'],
 };
 const BRAND = '#E8336E';
+
+/**
+ * Colour themes: rich gradients (light → main → deep) with a metal edge. 'auto' uses the challenge's own colour.
+ * Kept classy: warm golds, sunsets, greens and deep jewel tones; the dark ones carry gold so they never look flat.
+ */
+export const THEMES: { id: string; name: string; c?: [string, string, string]; metal: 'gold' | 'silver' }[] = [
+  { id: 'auto', name: 'Challenge', metal: 'gold' },
+  { id: 'saffron', name: 'Saffron', c: ['#FFD98A', '#F09A2C', '#8A3D0A'], metal: 'gold' },
+  { id: 'sunset', name: 'Sunset', c: ['#FFC89A', '#E8606E', '#5A1636'], metal: 'gold' },
+  { id: 'meadow', name: 'Meadow', c: ['#EEF0A0', '#8DBA5E', '#2C5A34'], metal: 'gold' },
+  { id: 'emerald', name: 'Emerald', c: ['#8FE6C0', '#14907A', '#063A32'], metal: 'gold' },
+  { id: 'rosegold', name: 'Rose gold', c: ['#FADBCB', '#D99A8C', '#7A4552'], metal: 'gold' },
+  { id: 'plum', name: 'Plum', c: ['#E7C2FF', '#8D4BC6', '#33104F'], metal: 'silver' },
+  { id: 'midnight', name: 'Midnight', c: ['#9DB0E0', '#33508F', '#0D1834'], metal: 'gold' },
+  { id: 'onyx', name: 'Onyx', c: ['#9A948A', '#3B3833', '#121110'], metal: 'gold' },
+];
+/** Light, main and deep colour of a card. */
+export const cardColors = (c: CardData) => colors(c);
+function colors(c: CardData): [string, string, string] {
+  const t = THEMES.find((x) => x.id === c.theme && x.c);
+  if (t?.c) return t.c;
+  const [a, b] = HEX[c.tone] ?? HEX.mint;
+  return [mix(a, .2), a, b];
+}
+/** The app strip's colour: the app's pink, or the theme's deep shade when a colour theme is chosen. */
+const brandOf = (c: CardData) => (c.theme && c.theme !== 'auto' ? colors(c)[2] : BRAND);
+const metalOf = (c: CardData) => THEMES.find((x) => x.id === c.theme)?.metal ?? 'gold';
+
+/** Background designs. 'auto' picks one that suits the activity. */
+export const PATTERNS: { id: string; name: string }[] = [
+  { id: 'auto', name: 'For this activity' }, { id: 'hills', name: 'Hills' }, { id: 'contour', name: 'Trail map' },
+  { id: 'speed', name: 'Speed' }, { id: 'spokes', name: 'Wheel' }, { id: 'waves', name: 'Waves' }, { id: 'rays', name: 'Sunrise' },
+  { id: 'stars', name: 'Night sky' }, { id: 'mandala', name: 'Mandala' }, { id: 'dots', name: 'Dots' }, { id: 'plain', name: 'Plain' },
+];
+const AUTO_PATTERN: Record<string, string> = { walk: 'contour', run: 'speed', ride: 'spokes', drop: 'waves', moon: 'stars', sun: 'rays', sparkle: 'mandala', heart: 'mandala', leaf: 'hills', phone: 'dots', trophy: 'dots' };
+const patternOf = (c: CardData) => (c.pattern && c.pattern !== 'auto' ? c.pattern : AUTO_PATTERN[c.icon] ?? 'hills');
+
+/** The background design, drawn in soft white lines over the card's gradient. */
+function patternSvg(id: string, a: string, b: string, stars: string, u = 'x') {
+  const ln = (o: number, w = 2) => `fill="none" stroke="#fff" stroke-opacity="${o}" stroke-width="${w}" stroke-linecap="round"`;
+  switch (id) {
+    case 'contour': {        // a trail map: wobbly rings around a hill, and a dashed route
+      const rings = Array.from({ length: 11 }, (_, i) => {
+        const r = 40 + i * 42, pts = Array.from({ length: 49 }, (_, k) => {
+          const t = (k / 48) * Math.PI * 2, w = 1 + .1 * Math.sin(t * 3 + i * .7) + .06 * Math.sin(t * 5 - i);
+          return `${(440 + Math.cos(t) * r * 1.15 * w).toFixed(1)},${(560 + Math.sin(t) * r * .8 * w).toFixed(1)}`;
+        });
+        return `<polygon points="${pts.join(' ')}" ${ln(i % 4 === 0 ? .3 : .15, i % 4 === 0 ? 2.4 : 1.6)}/>`;
+      }).join('');
+      return `${rings}<path d="M40 840 C140 760 120 650 230 610 S380 560 420 470" ${ln(.55, 3)} stroke-dasharray="2 12"/><circle cx="420" cy="470" r="7" fill="#fff" opacity=".7"/>`;
+    }
+    case 'speed':            // motion streaks
+      return Array.from({ length: 26 }, (_, i) => {
+        const y = 60 + ((i * 97) % 820), x = -40 + ((i * 173) % 520), len = 120 + ((i * 59) % 260);
+        return `<path d="M${x} ${y} l${len} ${-len * .36}" ${ln(.08 + (i % 5) * .05, 2 + (i % 3) * 2)}/>`;
+      }).join('') + `<path d="M-20 700 L700 440" ${ln(.18, 26)}/><path d="M-20 760 L700 500" ${ln(.1, 10)}/>`;
+    case 'spokes':           // a bicycle wheel, big, in the corner
+      return Array.from({ length: 9 }, (_, i) => `<circle cx="470" cy="680" r="${70 + i * 48}" ${ln(i === 4 ? .32 : .13, i === 4 ? 5 : 1.6)}/>`).join('')
+        + Array.from({ length: 32 }, (_, i) => { const t = (i / 32) * Math.PI * 2; return `<path d="M${470 + Math.cos(t) * 40} ${680 + Math.sin(t) * 40} L${470 + Math.cos(t) * 260} ${680 + Math.sin(t) * 260}" ${ln(.16, 1.4)}/>`; }).join('')
+        + `<circle cx="470" cy="680" r="34" ${ln(.4, 6)}/>`;
+    case 'waves':            // water
+      return Array.from({ length: 14 }, (_, i) => {
+        const y = 400 + i * 34, amp = 10 + (i % 3) * 4, ph = i * 37;
+        return `<path d="M-20 ${y} ${Array.from({ length: 9 }, (_, k) => `Q${-20 + k * 80 + 40 + (ph % 40)} ${y + (k % 2 ? amp : -amp)} ${60 + k * 80} ${y}`).join(' ')}" ${ln(.1 + (i % 4) * .05, 2)}/>`;
+      }).join('') + [[120, 220, 14], [180, 300, 8], [90, 330, 5], [520, 180, 10]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" ${ln(.4, 2)}/>`).join('');
+    case 'rays': {           // a sun rising from the bottom
+      const n = 24;
+      return Array.from({ length: n }, (_, i) => {
+        const t0 = Math.PI + (i / n) * Math.PI, t1 = t0 + Math.PI / n * .5;
+        return `<path d="M315 900 L${315 + Math.cos(t0) * 900} ${900 + Math.sin(t0) * 900} L${315 + Math.cos(t1) * 900} ${900 + Math.sin(t1) * 900}Z" fill="#fff" opacity="${i % 2 ? .07 : .12}"/>`;
+      }).join('') + `<circle cx="315" cy="900" r="190" fill="#fff" opacity=".14"/><circle cx="315" cy="900" r="120" fill="#fff" opacity=".14"/>`;
+    }
+    case 'stars':
+      return `${stars}${Array.from({ length: 60 }, (_, i) => `<circle cx="${(i * 211) % 630}" cy="${(i * 347) % 880}" r="${1 + (i % 3) * .7}" fill="#fff" opacity="${.25 + (i % 4) * .15}"/>`).join('')}
+        <mask id="moon${u}"><rect width="${W}" height="${H}" fill="#fff"/><circle cx="131" cy="187" r="41" fill="#000"/></mask><circle cx="112" cy="200" r="44" fill="#fff" opacity=".85" mask="url(#moon${u})"/>`;
+    case 'mandala':          // calm petals behind the centre
+      return [7, 12, 18].map((n, ri) => Array.from({ length: n }, (_, i) => {
+        const t = (i / n) * 360, r = 120 + ri * 70;
+        return `<ellipse cx="315" cy="${300 - r}" rx="${18 + ri * 8}" ry="${46 + ri * 14}" transform="rotate(${t} 315 300)" ${ln(.14 + (2 - ri) * .04, 1.8)}/>`;
+      }).join('')).join('') + `<circle cx="315" cy="300" r="330" ${ln(.12, 1.5)}/><circle cx="315" cy="300" r="345" ${ln(.08, 1)}/>`;
+    case 'dots':             // halftone, growing towards the corner
+      return Array.from({ length: 14 * 19 }, (_, i) => {
+        const cx = 20 + (i % 14) * 46, cy = 20 + Math.floor(i / 14) * 46, r = 1.2 + ((cx + cy) / 1500) * 9;
+        return `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#fff" opacity=".16"/>`;
+      }).join('');
+    case 'plain':
+      return `<circle cx="470" cy="150" r="300" fill="#fff" opacity=".08"/>`;
+    default:                 // hills
+      return `<circle cx="455" cy="215" r="150" fill="#fff" opacity=".16"/><circle cx="455" cy="215" r="95" fill="#fff" opacity=".16"/>${stars}
+        <path d="M-40 520 C120 430 230 470 330 500 S520 420 680 470 V${H + 40} H-40Z" fill="${mix(a, .25)}" opacity=".55"/>
+        <path d="M-40 600 C110 540 260 600 380 580 S560 520 680 560 V${H + 40} H-40Z" fill="${b}" opacity=".45"/>`;
+  }
+}
 /**
  * Parallax: each layer moves by --ox/--oy (set on the card) times its depth. Done in CSS, so tilting the card
  * never rebuilds the SVG (rebuilding it on every move made the logo and photo flicker).
@@ -42,31 +135,35 @@ function movesOf(c: CardData): Moves {
   return m.slice(0, 3);
 }
 
-/** Card art and frame (behind the photo). Offsets move the layers for the 3D effect. */
-function baseSvg(c: CardData, o = { x: 0, y: 0 }, withPhoto = false, u = 'x') {
-  const [a, b] = HEX[c.tone] ?? HEX.mint;
-  const L = (k: number) => lift(k); void o;
+/** Card art and frame. Layers slide at different depths for the 3D effect (see lift). */
+function baseSvg(c: CardData, _o = { x: 0, y: 0 }, _withPhoto = false, u = 'x') {
+  const [l, a, b] = colors(c);
+  const L = (k: number) => lift(k);
   const stars = Array.from({ length: 26 }, (_, i) => star((i * 137) % W, 40 + ((i * 251) % 420), 3 + (i % 4) * 2, .25 + (i % 3) * .2)).join('');
   const R = 2 * Math.PI * 120;
   const lay = c.layout ?? 'classic';
   // The big ring + icon in the art: centred, moved to the right (stack), or left out (ring has its own).
   const hero = lay === 'ring' ? '' : lay === 'stack' ? 'translate(440 520) scale(.8) translate(-315 -300)' : '';
-  const art = withPhoto ? '' : `
+  const metal = metalOf(c) === 'gold'
+    ? ['#FBF1D9', '#D8B46A', '#FFF6E2', '#B88B3E', '#F3DDA8']
+    : ['#F7F8FA', '#BFC6D0', '#FFFFFF', '#9AA3AF', '#E4E8EE'];
+  const art = `
     <g style="${L(-.5)}"><rect x="-40" y="-40" width="${W + 80}" height="${H + 80}" fill="url(#sky${u})"/>
-      <circle cx="455" cy="215" r="150" fill="#fff" opacity=".16"/><circle cx="455" cy="215" r="95" fill="#fff" opacity=".16"/>${stars}</g>
-    <g style="${L(-.2)}"><path d="M-40 520 C120 430 230 470 330 500 S520 420 680 470 V${H + 40} H-40Z" fill="${mix(a, .25)}" opacity=".55"/>
-      <path d="M-40 600 C110 540 260 600 380 580 S560 520 680 560 V${H + 40} H-40Z" fill="${b}" opacity=".45"/></g>
+      <rect x="-40" y="-40" width="${W + 80}" height="${H + 80}" fill="url(#glow${u})"/></g>
+    <g style="${L(-.2)}">${patternSvg(patternOf(c), a, b, stars, u)}</g>
     ${lay === 'ring' ? '' : `<g style="${L(.6)}"><g transform="${hero}"><circle cx="315" cy="300" r="150" fill="#fff" opacity=".12"/>
       ${c.multi ? '' : `<circle cx="315" cy="300" r="120" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="16"/>
       <circle cx="315" cy="300" r="120" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-dasharray="${R}" stroke-dashoffset="${R * (1 - Math.max(.5, c.pct) / 100)}" transform="rotate(-90 315 300)"/>`}
       ${icon(c.icon, 315, 300, 130, '#fff', 1.6)}</g></g>`}`;
   return `<defs>
-      <linearGradient id="sky${u}" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="${mix(a, .15)}"/><stop offset=".55" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
-      <linearGradient id="rim${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7F3FF"/><stop offset=".25" stop-color="#D9C9F2"/><stop offset=".5" stop-color="#C9F1F0"/><stop offset=".75" stop-color="#F6D3E8"/><stop offset="1" stop-color="#EFEAF8"/></linearGradient>
+      <linearGradient id="sky${u}" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="${l}"/><stop offset=".5" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
+      <radialGradient id="glow${u}" cx=".78" cy=".12" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="rim${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${metal[0]}"/><stop offset=".3" stop-color="${metal[1]}"/><stop offset=".52" stop-color="${metal[2]}"/><stop offset=".78" stop-color="${metal[3]}"/><stop offset="1" stop-color="${metal[4]}"/></linearGradient>
       <clipPath id="win${u}"><rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="24"/></clipPath>
     </defs>
     <rect width="${W}" height="${H}" rx="34" fill="url(#rim${u})"/>
-    <g clip-path="url(#win${u})"><rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="${b}"/>${art}</g>`;
+    <g clip-path="url(#win${u})"><rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="${b}"/>${art}</g>
+    <rect x="21" y="21" width="${W - 42}" height="${H - 42}" rx="19" fill="none" stroke="url(#rim${u})" stroke-width="1.6" opacity=".9"/>`;
 }
 
 /** Glass panels and words (in front of the photo), in the card's chosen layout. */
@@ -81,7 +178,7 @@ function panelsSvg(c: CardData, name: string, city: string | null, quote: number
 
 /** The first layout: name bar on top, glass panel with three stats, a line and the app strip. */
 function classicSvg(c: CardData, name: string, city: string | null, quote: number, o = { x: 0, y: 0 }) {
-  const [a, b] = HEX[c.tone] ?? HEX.mint;
+  const [, a, b] = colors(c);
   const L = (k: number) => lift(k); void o;
   const rows = c.multi
     ? c.multi.slice(0, 4).map((m, i) => {
@@ -111,7 +208,7 @@ function classicSvg(c: CardData, name: string, city: string | null, quote: numbe
       <text x="${W / 2}" y="${c.multi ? 558 : 634}" text-anchor="middle" font-size="14" font-weight="700" font-style="italic" fill="#1A1410">${esc(c.multi ? 'My challenges today' : c.title)}${city ? ` · ${esc(city)}` : ''}${c.multi ? '' : ` · of ${fmt(c.target)} ${esc(c.unit)}`}</text>
       ${rows}
       <text x="${W / 2}" y="${c.multi ? 788 : 762}" text-anchor="middle" font-size="19" font-weight="700" font-style="italic" fill="#3A2A20">“${esc(QUOTES[quote] ?? QUOTES[0])}”</text>
-      ${c.multi ? '' : `<rect x="40" y="780" width="${W - 80}" height="54" rx="27" fill="${BRAND}"/><rect x="40" y="780" width="${W - 80}" height="27" rx="13.5" fill="#fff" opacity=".12"/>
+      ${c.multi ? '' : `<rect x="40" y="780" width="${W - 80}" height="54" rx="27" fill="${brandOf(c)}"/><rect x="40" y="780" width="${W - 80}" height="27" rx="13.5" fill="#fff" opacity=".12"/>
       <text x="${W / 2 + 24}" y="816" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" letter-spacing=".5">Namdhari Fitness Connect</text>`}
     </g>`;
 }
@@ -135,7 +232,7 @@ const BRAND_TXT = 'Namdhari Fitness Connect';
 
 /** Big number (like a run-app share): the number huge in the lower part, small stats under it, over a dark fade. */
 function boldSvg(c: CardData, name: string, city: string | null, o: { x: number; y: number }, u: string) {
-  const [a] = HEX[c.tone] ?? HEX.mint;
+  const [, a] = colors(c);
   const L = (k: number) => lift(k); void o;
   const big = bigOf(c), fs = Math.min(150, 420 / Math.max(1, big.v.length * .6));
   const st = statsOf(c), cw = 534 / st.length;
@@ -155,7 +252,7 @@ function boldSvg(c: CardData, name: string, city: string | null, o: { x: number;
 
 /** Ring: one big progress ring in the middle with the %, name on top, stats as glass pills under it. */
 function ringSvg(c: CardData, name: string, city: string | null, o: { x: number; y: number }, u: string) {
-  const [a] = HEX[c.tone] ?? HEX.mint;
+  const [, a] = colors(c);
   const L = (k: number) => lift(k); void o;
   const R = 150, C = 2 * Math.PI * R, pct = Math.max(0, Math.min(100, c.pct));
   const st = statsOf(c), n = st.length, tw = (550 - (n - 1) * 12) / n;
@@ -207,7 +304,7 @@ function stackSvg(c: CardData, name: string, city: string | null, quote: number,
 
 /** Clean: the photo almost untouched, a small day tag on top and one white label at the bottom. */
 function minimalSvg(c: CardData, name: string, o: { x: number; y: number }) {
-  const [a, b] = HEX[c.tone] ?? HEX.mint;
+  const [, a, b] = colors(c);
   const L = (k: number) => lift(k); void o;
   const tag = dayTxt(c), tw = 34 + tag.length * 10;
   return `<g style="${L(.35)}"><rect x="32" y="32" width="${tw}" height="38" rx="19" fill="rgba(0,0,0,.42)"/>${T(32 + tw / 2, 57, 15, 800, esc(tag), 'text-anchor="middle" letter-spacing="1.4"')}</g>
@@ -218,7 +315,7 @@ function minimalSvg(c: CardData, name: string, o: { x: number; y: number }) {
       <text x="120" y="766" font-size="16" font-weight="700" fill="${b}">${esc(cut(`${name} · ${c.multi ? `${c.multi.length} challenges` : `${fmt(c.value)} of ${fmt(c.target)} ${c.unit}`}`, 34))}</text>
       <text x="574" y="760" text-anchor="end" font-size="40" font-weight="900" fill="#1A1410">${Math.floor(c.pct)}<tspan font-size="24">%</tspan></text>
       <rect x="56" y="786" width="518" height="9" rx="4.5" fill="rgba(0,0,0,.1)"/><rect x="56" y="786" width="${5.18 * Math.max(2, Math.min(100, c.pct))}" height="9" rx="4.5" fill="${a}"/>
-      <text x="90" y="830" font-size="16" font-weight="900" fill="${BRAND}" letter-spacing=".4">${BRAND_TXT}</text>
+      <text x="90" y="830" font-size="16" font-weight="900" fill="${brandOf(c)}" letter-spacing=".4">${BRAND_TXT}</text>
     </g>`;
 }
 
@@ -236,10 +333,7 @@ const logoPos = (c: CardData): [number, number, number, number] => {
 };
 const logoTag = (c: CardData) => { const [x, y, sz, k] = logoPos(c); return `<g style="${lift(k)}"><image href="${LOGO}" x="${x}" y="${y}" width="${sz}" height="${sz}"/></g>`; };
 
-/** The card's words and panels on their own (no art), for showing over a photo while fitting it. */
-export const overlaySvg = (c: CardData, name: string, city: string | null, quote: number) =>
-  panelsSvg(c, name, city, quote, undefined, 'ov') + logoTag(c);
-const multiBrand = (c: CardData) => (c.multi ? `<rect x="40" y="804" width="${W - 80}" height="40" rx="20" fill="${BRAND}"/><text x="${W / 2 + 20}" y="831" text-anchor="middle" font-size="20" font-weight="900" fill="#fff" letter-spacing=".5">Namdhari Fitness Connect</text>` : '');
+const multiBrand = (c: CardData) => (c.multi ? `<rect x="40" y="804" width="${W - 80}" height="40" rx="20" fill="${brandOf(c)}"/><text x="${W / 2 + 20}" y="831" text-anchor="middle" font-size="20" font-weight="900" fill="#fff" letter-spacing=".5">Namdhari Fitness Connect</text>` : '');
 
 const loadImg = (src: string, cors = false) => new Promise<HTMLImageElement>((res, rej) => {
   const i = new Image(); if (cors) i.crossOrigin = 'anonymous';
@@ -277,15 +371,7 @@ export async function cardImage(c: CardData, name: string, city: string | null, 
   const CW = 900, S = CW / W, CH = H * S, X = (CVW - CW) / 2, Y = 330;
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 70; ctx.shadowOffsetY = 28;
   ctx.fillStyle = '#000'; ctx.beginPath(); ctx.roundRect(X, Y, CW, CH, 34 * S); ctx.fill(); ctx.restore();
-  let photo: HTMLImageElement | null = null;
-  if (c.photo) { try { photo = await loadImg(c.photo, true); } catch { photo = null; } }
-  ctx.drawImage(await loadImg(svgUrl(baseSvg(c, undefined, !!photo), W, H)), X, Y, CW, CH);
-  if (photo) {
-    const x = X + 14 * S, y = Y + 14 * S, w = (W - 28) * S, h = (H - 28) * S, k = Math.max(w / photo.width, h / photo.height);
-    ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, 24 * S); ctx.clip();
-    ctx.drawImage(photo, x + (w - photo.width * k) / 2, y + (h - photo.height * k) / 2, photo.width * k, photo.height * k);
-    ctx.restore();
-  }
+  ctx.drawImage(await loadImg(svgUrl(baseSvg(c, undefined, false, 'img'), W, H)), X, Y, CW, CH);
   ctx.drawImage(await loadImg(svgUrl(panelsSvg(c, name, city, quote, undefined, 'img'), W, H)), X, Y, CW, CH);
   const [lx, ly, ls] = logoPos(c);
   ctx.drawImage(logo, X + lx * S, Y + ly * S, ls * S, ls * S);
@@ -381,41 +467,73 @@ function Glitter({ x, y, seed, photo }: { x: number; y: number; seed: number; ph
   return <canvas ref={ref} className="glitter" aria-hidden="true" />;
 }
 
-export function Card3D({ c, name, city, quote, hint = false }: { c: CardData; name: string; city: string | null; quote: number; live?: boolean; hint?: boolean }) {
+/**
+ * The card. `live` = 3D: it follows the finger, with rainbow shine, glitter and depth.
+ * Not live = a still, premium print (no shine, nothing to touch), which is what the Feed shows until
+ * someone taps "View card". `showcase` = sway gently on its own while live, so the shine is seen without touching.
+ * `scrollable` = vertical swipes still scroll the page (only sideways drags tilt it), for cards inside a list.
+ */
+export function Card3D({ c, name, city, quote, hint = false, live = true, showcase = false, scrollable = false }: {
+  c: CardData; name: string; city: string | null; quote: number; hint?: boolean; live?: boolean; showcase?: boolean; scrollable?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [t, setT] = useState({ x: 0, y: 0, on: false });
   const drag = useRef(false);
-  const [showHint, setShowHint] = useState(() => { try { return hint && !localStorage.getItem(HINT); } catch { return hint; } });
+  const [showHint, setShowHint] = useState(() => { try { return live && hint && !localStorage.getItem(HINT); } catch { return live && hint; } });
   const used = () => { if (showHint) { setShowHint(false); try { localStorage.setItem(HINT, '1'); } catch { /* ignore */ } } };
+  // Glitter stays a moment after going still, so it fades out instead of vanishing.
+  const [glit, setGlit] = useState(live);
+  useEffect(() => {
+    if (live) { setGlit(true); return; }
+    setT({ x: 0, y: 0, on: false });
+    const id = setTimeout(() => setGlit(false), 480);
+    return () => clearTimeout(id);
+  }, [live]);
+  // Showcase: a slow figure-of-eight sway while nobody is touching it.
+  useEffect(() => {
+    if (!live || !showcase || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let raf = 0, n = 0; const t0 = performance.now();
+    const step = (now: number) => {
+      raf = requestAnimationFrame(step);
+      if (drag.current || (n++ & 1)) return;            // ~30 fps is plenty for a slow sway
+      const s = (now - t0) / 1000, k = Math.min(1, s / .8);   // ease in over the first moment
+      setT({ x: Math.sin(s * 1.3) * 7 * k, y: Math.sin(s * .9 + .6) * 11 * k, on: false });
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [live, showcase]);
   const move = (x: number, y: number) => {
     const r = ref.current!.getBoundingClientRect();
     setT({ x: Math.max(-22, Math.min(22, ((y - r.top) / r.height - .5) * -36)), y: Math.max(-22, Math.min(22, ((x - r.left) / r.width - .5) * 40)), on: true });
   };
+  const release = () => { drag.current = false; if (!showcase) setT({ x: 0, y: 0, on: false }); };
   const o = { x: t.y * .9, y: -t.x * .9 }; // layer offsets in card units
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const base = useMemo(() => baseSvg(c, undefined, !!c.photo, uid), [c, uid]);
+  const base = useMemo(() => baseSvg(c, undefined, false, uid), [c, uid]);
   const panels = useMemo(() => panelsSvg(c, name, city, quote, undefined, uid) + logoTag(c), [c, name, city, quote, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const mx = 50 + Math.max(-24, Math.min(24, t.y)) * 1.4, my = 50 - Math.max(-24, Math.min(24, t.x)) * 1.4;
+  const handlers = live ? {
+    onPointerDown: (e: React.PointerEvent) => { used(); drag.current = true; if (!scrollable) (e.currentTarget as Element).setPointerCapture?.(e.pointerId); move(e.clientX, e.clientY); },
+    onPointerMove: (e: React.PointerEvent) => { if (drag.current || e.pointerType === 'mouse') move(e.clientX, e.clientY); },
+    onPointerUp: release, onPointerCancel: release,
+    onPointerLeave: () => { if (!drag.current && !showcase) setT({ x: 0, y: 0, on: false }); },
+  } : {};
 
   return (
     <div className="v-tcg-wrap">
-      <div ref={ref} className={`v-holo${t.on ? ' on' : ''}${showHint ? ' wobble' : ''}${c.photo ? ' has-photo' : ''}`} role="img"
+      <div ref={ref} className={`v-holo${t.on ? ' on' : ''}${showHint ? ' wobble' : ''}${live ? '' : ' flat'}${scrollable ? ' scrolly' : ''}`} role="img"
         aria-label={`${name}'s card: ${c.multi ? `${c.multi.length} challenges` : c.title}, ${Math.floor(c.pct)}% done. “${QUOTES[quote]}”`}
         style={{ ['--rx' as string]: `${t.x}deg`, ['--ry' as string]: `${t.y}deg`, ['--mx' as string]: `${mx}%`, ['--my' as string]: `${my}%`, ['--hyp' as string]: `${Math.min(1, Math.hypot(t.x, t.y) / 16)}`, ['--ox' as string]: o.x, ['--oy' as string]: o.y }}
-        onPointerDown={(e) => { used(); drag.current = true; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); move(e.clientX, e.clientY); }}
-        onPointerMove={(e) => { if (drag.current || e.pointerType === 'mouse') move(e.clientX, e.clientY); }}
-        onPointerUp={() => { drag.current = false; setT({ x: 0, y: 0, on: false }); }}
-        onPointerCancel={() => { drag.current = false; setT({ x: 0, y: 0, on: false }); }}
-        onPointerLeave={() => { if (!drag.current) setT({ x: 0, y: 0, on: false }); }}>
+        {...handlers}>
         <div className="clip">
           <svg viewBox={`0 0 ${W} ${H}`} className="layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: base }} />
-          {c.photo ? <div className="photo" style={{ backgroundImage: `url("${c.photo}")`, transform: `translate(${o.x * -.3}px, ${o.y * -.3}px) scale(1.05)` }} /> : null}
           <div className="foil" aria-hidden="true" />
           <svg viewBox={`0 0 ${W} ${H}`} className="layer front" aria-hidden="true" dangerouslySetInnerHTML={{ __html: panels }} />
-          <Glitter x={t.x} y={t.y} seed={uid.length * 97 + c.title.length * 31} photo={!!c.photo} />
+          {glit ? <Glitter x={t.x} y={t.y} seed={uid.length * 97 + c.title.length * 31} photo={false} /> : null}
           <div className="sheen" aria-hidden="true" />
           <div className="gloss" aria-hidden="true" />
           <div className="glare" aria-hidden="true" />
+          <div className="satin" aria-hidden="true" />
         </div>
       </div>
       {showHint ? <div className="v-tcg-hint" aria-hidden="true"><span className="hand">👆</span>Drag the card to see it shine</div> : null}

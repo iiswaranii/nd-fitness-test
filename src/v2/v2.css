@@ -889,3 +889,40 @@ html.v-back .v-lay-card { animation: none; }
 /* Smooth tilting: keep the card's layers on their own GPU layers so they don't repaint (and flicker) on each move */
 .v-holo .layer { transform: translateZ(0); backface-visibility: hidden; }
 .v-holo .photo { will-change: transform; backface-visibility: hidden; }
+
+/* Still card (Feed): a premium print. No shine or glitter, a soft satin light, a calm shadow; scrolls like any picture. */
+.v-holo .foil, .v-holo .sheen, .v-holo .glare, .v-holo .glitter, .v-holo::after { transition: opacity .45s ease; }
+.v-holo .glitter { animation: v-fadein .45s ease both; }
+@keyframes v-fadein { from { opacity: 0; } }
+.v-holo .satin { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .45s ease;
+  background: linear-gradient(158deg, rgba(255,255,255,.2) 0%, rgba(255,255,255,.04) 30%, transparent 55%, rgba(0,0,0,.12) 100%); }
+.v-holo.flat { touch-action: auto; box-shadow: 0 18px 34px -22px rgba(30,15,10,.5), 0 2px 6px -2px rgba(30,15,10,.2); }
+.v-holo.flat .foil, .v-holo.flat .sheen, .v-holo.flat .glare, .v-holo.flat .glitter, .v-holo.flat::after { opacity: 0 !important; }
+.v-holo.flat .satin { opacity: 1; }
+.v-holo.scrolly { touch-action: pan-y; }
+
+/* Feed card: lifts out of the page in 3D when "View card" is tapped, and settles back when you scroll on */
+.v-fcard { position: relative; perspective: 1100px; }
+.v-fcard .v-holo { transition: transform .6s cubic-bezier(.2,.8,.2,1), box-shadow .6s cubic-bezier(.2,.8,.2,1); }
+.v-fcard.up .v-holo { transform: translateY(-6px) scale(1.035) rotateX(var(--rx)) rotateY(var(--ry)); transform-origin: 50% 65%;
+  box-shadow: 0 48px 60px -30px rgba(20,8,20,.62), 0 20px 26px -20px rgba(20,8,20,.4); }
+.v-fcard.up .v-holo.on { transition: transform .08s linear, box-shadow .3s; }
+.v-fcard::after { content: ''; position: absolute; left: 14%; right: 14%; bottom: -4px; height: 26px; border-radius: 50%; pointer-events: none; z-index: -1;
+  background: radial-gradient(closest-side, rgba(0,0,0,.32), transparent); opacity: 0; transform: scale(.8); transition: opacity .6s, transform .6s cubic-bezier(.2,.8,.2,1); }
+.v-fcard.up::after { opacity: 1; transform: scale(1.06) translateY(12px); }
+.v-view { display: inline-flex; align-items: center; gap: 6px; }
+.v-view[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+@media (prefers-reduced-motion: reduce) { .v-fcard .v-holo, .v-fcard::after { transition: none; } }
+
+/* Card maker: colour swatches and background designs */
+.v-cm-row { display: grid; gap: 8px; }
+.v-cm-row > b { font-size: 13px; font-weight: 800; color: var(--ink-2); letter-spacing: .02em; }
+.v-swatches { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: none; }
+.v-swatches::-webkit-scrollbar { display: none; }
+.v-swatch { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; position: relative;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), 0 2px 6px -2px rgba(0,0,0,.35); transition: transform .2s; }
+.v-swatch[aria-pressed="true"] { transform: scale(1.08); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+.v-swatch::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; }
+.v-swatch[data-metal="gold"]::after { border-color: rgba(216,180,106,.85); }
+.v-swatch[data-metal="silver"]::after { border-color: rgba(200,206,214,.9); }
+.v-swatch .auto { position: absolute; inset: 0; display: grid; place-items: center; font: 800 10px var(--font-b); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }

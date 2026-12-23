@@ -12,16 +12,15 @@ import { lookOf } from '../lib/look';
 import type { Activity, Challenge, HabitLog } from '../lib/types';
 import { toneOf } from './palette';
 import { todayPct } from './Rings';
-import { feedApi, forgetCardPhoto, myCardPhoto, QUOTES, uploadCardPhoto, type CardData, type CardLayout } from './feedData';
-import { Card3D, canShareFiles, downloadCardImage, LAYOUTS, overlaySvg, shareCardImage } from './ShareCard';
-import { cropPhoto, FIT0, loadPhoto, PhotoCrop, type Fit } from './PhotoCrop';
+import { feedApi, QUOTES, type CardData, type CardLayout } from './feedData';
+import { Card3D, canShareFiles, cardColors, downloadCardImage, LAYOUTS, PATTERNS, shareCardImage, THEMES } from './ShareCard';
 
 const LAY_KEY = 'ndf-card-layout';
 const savedLayout = (): number => { try { const i = LAYOUTS.findIndex((l) => l.id === localStorage.getItem(LAY_KEY)); return i < 0 ? 0 : i; } catch { return 0; } };
 
-// The last photo picked (uncropped), so it can be adjusted again without picking it again.
-let original: string | null = null;
-let lastFit: Fit = FIT0; // and how it was placed, so "Adjust photo" opens where you left it
+// The member's last colour and background, remembered for next time.
+const pref = (k: string, ok: (v: string) => boolean) => { try { const v = localStorage.getItem(k); return v && ok(v) ? v : 'auto'; } catch { return 'auto'; } };
+const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
 /** The card for one challenge as it stood at the end of `on` (default today). */
 export function cardFor(c: Challenge, acts: Activity[], logs: HabitLog[], on = today()): CardData {
@@ -67,12 +66,10 @@ function CardMakerPage({ onClose, items, start, on = today(), onPosted }: {
   const city = profile?.city ?? null;
   const [cid, setCid] = useState<string | undefined>(start);
   const [quote, setQuote] = useState(0);
-  const [photo, setPhoto] = useState<string | null>(() => myCardPhoto());
-  const [upl, setUpl] = useState(false);
+  const [theme, setTheme] = useState(() => pref('ndf-card-theme', (v) => THEMES.some((t) => t.id === v)));
+  const [pattern, setPattern] = useState(() => pref('ndf-card-pattern', (v) => PATTERNS.some((t) => t.id === v)));
   const [busy, setBusy] = useState(false);
   const [posted, setPosted] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [crop, setCrop] = useState<string | null>(null);
   const [li, setLi] = useState(savedLayout);           // which layout
   const [dir, setDir] = useState<1 | -1>(1);            // which way the last change went (for the slide)
   const flick = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -89,7 +86,7 @@ function CardMakerPage({ onClose, items, start, on = today(), onPosted }: {
 
   const card = useMemo<CardData | null>(() => {
     if (!c) return null;
-    const extra = { layout, ...(photo ? { photo } : {}) };
+    const extra = { layout, theme, pattern };
     if (all) {
       const parts = items.map((x) => cardFor(x, allActivities, logs, on));
       return {
@@ -99,16 +96,9 @@ function CardMakerPage({ onClose, items, start, on = today(), onPosted }: {
       };
     }
     return { ...cardFor(c, allActivities, logs, on), ...extra };
-  }, [c, all, items, allActivities, logs, photo, on, layout]);
+  }, [c, all, items, allActivities, logs, on, layout, theme, pattern]);
   if (!c || !card) return null;
 
-  /** Show the photo on the card at once, then swap in the uploaded copy. */
-  async function applyPhoto(f: File) {
-    const local = URL.createObjectURL(f);
-    setPhoto(local);
-    const url = await uploadCardPhoto(f);
-    setPhoto(url); setTimeout(() => URL.revokeObjectURL(local), 3000);
-  }
 
   return (
     <FullPage title="Your card" eyebrow={on === today() ? 'Today' : parse(on).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })} onClose={onClose}>
@@ -138,38 +128,32 @@ function CardMakerPage({ onClose, items, start, on = today(), onPosted }: {
           <span>{LAYOUTS[li].name}</span>
         </div>
 
-        <div className="v-cm-tools">
-          <button className="v-cm-tool" onClick={() => fileRef.current?.click()} disabled={upl}>
-            <span className="v-bub"><Icon name="camera" /></span>
-            <span><b>{upl ? 'Adding…' : photo ? 'New photo' : 'Add your photo'}</b><small>{photo ? 'Pick another one' : 'Make it yours'}</small></span>
-          </button>
+        <div className="v-cm-row">
+          <b>Colour</b>
+          <div className="v-swatches" role="group" aria-label="Card colour">
+            {THEMES.map((t) => {
+              const [l, m, d] = cardColors({ ...card, theme: t.id });
+              return (
+                <button key={t.id} className="v-swatch" aria-pressed={theme === t.id} aria-label={t.name} title={t.name} data-metal={t.metal}
+                  style={{ background: `linear-gradient(145deg, ${l}, ${m} 55%, ${d})` }} onClick={() => { setTheme(t.id); keep('ndf-card-theme', t.id); }}>
+                  {t.id === 'auto' ? <span className="auto">Auto</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="v-cm-row">
+          <b>Background</b>
+          <div className="v-opts" role="group" aria-label="Card background">
+            {PATTERNS.map((p) => <button key={p.id} className="v-opt" aria-pressed={pattern === p.id} onClick={() => { setPattern(p.id); keep('ndf-card-pattern', p.id); }}>{p.name}</button>)}
+          </div>
+        </div>
+        <div className="v-cm-tools" style={{ gridTemplateColumns: '1fr' }}>
           <button className="v-cm-tool" onClick={() => setQuote((q) => (q + 1) % QUOTES.length)}>
             <span className="v-bub"><Icon name="sync" /></span>
             <span><b>New line</b><small>“{QUOTES[quote]}”</small></span>
           </button>
         </div>
-        {photo ? (
-          <div className="row" style={{ justifyContent: 'center', gap: 18 }}>
-            <button className="link-btn" onClick={() => setCrop(original ?? photo)}>✂️ Adjust photo</button>
-            <button className="link-btn" onClick={() => { setPhoto(null); forgetCardPhoto(); }}>Remove photo</button>
-          </div>
-        ) : null}
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={async (e) => {
-          const f = e.target.files?.[0]; e.target.value = '';
-          if (!f) return;
-          if (original?.startsWith('blob:')) URL.revokeObjectURL(original);
-          original = URL.createObjectURL(f); lastFit = FIT0;
-          // Straight onto the card (filling it); "Adjust photo" then fine-tunes it with the card on top.
-          setUpl(true);
-          try { await applyPhoto(await cropPhoto(await loadPhoto(original), FIT0)); toast('Photo added. Tap “Adjust photo” to move or zoom it.'); }
-          catch (er) { toast(friendlyError(er)); } finally { setUpl(false); }
-        }} />
-        <PhotoCrop src={crop} open={!!crop} initial={original ? lastFit : FIT0} overlay={overlaySvg(card, name, city, quote)}
-          onCancel={() => setCrop(null)} onDone={async (f, fit) => {
-            setCrop(null); setUpl(true);
-            if (original) lastFit = fit;
-            try { await applyPhoto(f); } catch (er) { toast(friendlyError(er)); } finally { setUpl(false); }
-          }} />
 
         <Button loading={busy} disabled={posted} onClick={async () => {
           setBusy(true);
