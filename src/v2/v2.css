@@ -903,10 +903,10 @@ html.v-back .v-lay-card { animation: none; }
 
 /* Feed card: lifts out of the page in 3D when "View card" is tapped, and settles back when you scroll on */
 .v-fcard { position: relative; perspective: 1100px; }
+.v-fcard .v-tcg-wrap { transition: transform .6s cubic-bezier(.2,.8,.2,1); transform-origin: 50% 65%; }
+.v-fcard.up .v-tcg-wrap { transform: translateY(-6px) scale(1.035); }
 .v-fcard .v-holo { transition: transform .6s cubic-bezier(.2,.8,.2,1), box-shadow .6s cubic-bezier(.2,.8,.2,1); }
-.v-fcard.up .v-holo { transform: translateY(-6px) scale(1.035) rotateX(var(--rx)) rotateY(var(--ry)); transform-origin: 50% 65%;
-  box-shadow: 0 48px 60px -30px rgba(20,8,20,.62), 0 20px 26px -20px rgba(20,8,20,.4); }
-.v-fcard.up .v-holo.on { transition: transform .08s linear, box-shadow .3s; }
+.v-fcard.up .v-holo { box-shadow: 0 48px 60px -30px rgba(20,8,20,.62), 0 20px 26px -20px rgba(20,8,20,.4); }
 .v-fcard::after { content: ''; position: absolute; left: 14%; right: 14%; bottom: -4px; height: 26px; border-radius: 50%; pointer-events: none; z-index: -1;
   background: radial-gradient(closest-side, rgba(0,0,0,.32), transparent); opacity: 0; transform: scale(.8); transition: opacity .6s, transform .6s cubic-bezier(.2,.8,.2,1); }
 .v-fcard.up::after { opacity: 1; transform: scale(1.06) translateY(12px); }
@@ -926,3 +926,21 @@ html.v-back .v-lay-card { animation: none; }
 .v-swatch[data-metal="gold"]::after { border-color: rgba(216,180,106,.85); }
 .v-swatch[data-metal="silver"]::after { border-color: rgba(200,206,214,.9); }
 .v-swatch .auto { position: absolute; inset: 0; display: grid; place-items: center; font: 800 10px var(--font-b); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+
+/* Card v4 — no flicker: every layer is its own picture that the phone slides (nothing is redrawn while the card
+   moves), the shadow stays put, and the gentle sway drives the angle directly (no transition fighting it). */
+.v-holo .win { position: absolute; left: 2.2222%; top: 1.5909%; width: 95.5556%; height: 96.8182%; border-radius: 3.99% / 2.82%; overflow: hidden; transform: translateZ(0); }
+.v-holo .win .layer { left: -2.3256%; top: -1.6432%; right: auto; bottom: auto; width: 104.6512%; height: 103.2864%; max-width: none; overflow: visible; }
+.v-holo .d-sky, .v-holo .d-pat, .v-holo .d-hero, .v-holo .d-front { will-change: transform; backface-visibility: hidden; }
+.v-holo .d-sky { transform: translate3d(calc(var(--ox, 0) * -.0794%), calc(var(--oy, 0) * -.0568%), 0); }
+.v-holo .d-pat { transform: translate3d(calc(var(--ox, 0) * -.0317%), calc(var(--oy, 0) * -.0227%), 0); }
+.v-holo .d-hero { transform: translate3d(calc(var(--ox, 0) * .0952%), calc(var(--oy, 0) * .0682%), 0); }
+.v-holo .d-front { transform: translate3d(calc(var(--ox, 0) * .0444%), calc(var(--oy, 0) * .0318%), 0); }
+.v-holo.flat .d-sky, .v-holo.flat .d-pat, .v-holo.flat .d-hero, .v-holo.flat .d-front { will-change: auto; transform: none; }
+.v-holo.on { box-shadow: 0 34px 60px -28px rgba(40,10,40,.6), 0 0 0 1px rgba(255,255,255,.4) inset; }
+.v-holo.sway, .v-fcard .v-holo.sway { transition: box-shadow .6s cubic-bezier(.2,.8,.2,1); }
+.v-holo .glare { background: none !important; overflow: hidden; }
+.v-holo .glare::before { content: ''; position: absolute; inset: -60%; will-change: transform;
+  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.5) 0%, rgba(255,255,255,.12) 14%, rgba(0,0,0,.22) 40%, rgba(0,0,0,.3) 60%);
+  transform: translate(calc((var(--mx) - 50%) * .45), calc((var(--my) - 50%) * .45)); }
+.v-holo::after { background-position: 50% 50% !important; }

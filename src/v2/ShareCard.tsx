@@ -135,35 +135,44 @@ function movesOf(c: CardData): Moves {
   return m.slice(0, 3);
 }
 
-/** Card art and frame. Layers slide at different depths for the 3D effect (see lift). */
-function baseSvg(c: CardData, _o = { x: 0, y: 0 }, _withPhoto = false, u = 'x') {
+/**
+ * The card's art in separate pieces, so the live card can move each as its own picture (the phone just slides
+ * them; nothing is redrawn while tilting, which is what made cards flicker). `baseSvg` puts them back together
+ * for the saved image.
+ */
+function artParts(c: CardData, u = 'x') {
   const [l, a, b] = colors(c);
-  const L = (k: number) => lift(k);
   const stars = Array.from({ length: 26 }, (_, i) => star((i * 137) % W, 40 + ((i * 251) % 420), 3 + (i % 4) * 2, .25 + (i % 3) * .2)).join('');
   const R = 2 * Math.PI * 120;
   const lay = c.layout ?? 'classic';
   // The big ring + icon in the art: centred, moved to the right (stack), or left out (ring has its own).
-  const hero = lay === 'ring' ? '' : lay === 'stack' ? 'translate(440 520) scale(.8) translate(-315 -300)' : '';
+  const heroAt = lay === 'stack' ? 'translate(440 520) scale(.8) translate(-315 -300)' : '';
   const metal = metalOf(c) === 'gold'
     ? ['#FBF1D9', '#D8B46A', '#FFF6E2', '#B88B3E', '#F3DDA8']
     : ['#F7F8FA', '#BFC6D0', '#FFFFFF', '#9AA3AF', '#E4E8EE'];
-  const art = `
-    <g style="${L(-.5)}"><rect x="-40" y="-40" width="${W + 80}" height="${H + 80}" fill="url(#sky${u})"/>
-      <rect x="-40" y="-40" width="${W + 80}" height="${H + 80}" fill="url(#glow${u})"/></g>
-    <g style="${L(-.2)}">${patternSvg(patternOf(c), a, b, stars, u)}</g>
-    ${lay === 'ring' ? '' : `<g style="${L(.6)}"><g transform="${hero}"><circle cx="315" cy="300" r="150" fill="#fff" opacity=".12"/>
+  const rimDef = (id: string) => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${metal[0]}"/><stop offset=".3" stop-color="${metal[1]}"/><stop offset=".52" stop-color="${metal[2]}"/><stop offset=".78" stop-color="${metal[3]}"/><stop offset="1" stop-color="${metal[4]}"/></linearGradient>`;
+  return {
+    /** metal edge and the window's base colour (does not move) */
+    frame: `<defs>${rimDef(`rim${u}`)}</defs><rect width="${W}" height="${H}" rx="34" fill="url(#rim${u})"/><rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="24" fill="${b}"/>`,
+    /** gradient sky with a soft glow (moves least, the other way) */
+    sky: `<defs><linearGradient id="sky${u}" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="${l}"/><stop offset=".5" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
+      <radialGradient id="glow${u}" cx=".78" cy=".12" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+      <rect x="-40" y="-40" width="${W + 80}" height="${H + 80}" fill="url(#sky${u})"/><rect x="-40" y="-40" width="${W + 80}" height="${H + 80}" fill="url(#glow${u})"/>`,
+    pattern: patternSvg(patternOf(c), a, b, stars, u),
+    hero: lay === 'ring' ? '' : `<g transform="${heroAt}"><circle cx="315" cy="300" r="150" fill="#fff" opacity=".12"/>
       ${c.multi ? '' : `<circle cx="315" cy="300" r="120" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="16"/>
       <circle cx="315" cy="300" r="120" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-dasharray="${R}" stroke-dashoffset="${R * (1 - Math.max(.5, c.pct) / 100)}" transform="rotate(-90 315 300)"/>`}
-      ${icon(c.icon, 315, 300, 130, '#fff', 1.6)}</g></g>`}`;
-  return `<defs>
-      <linearGradient id="sky${u}" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="${l}"/><stop offset=".5" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
-      <radialGradient id="glow${u}" cx=".78" cy=".12" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-      <linearGradient id="rim${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${metal[0]}"/><stop offset=".3" stop-color="${metal[1]}"/><stop offset=".52" stop-color="${metal[2]}"/><stop offset=".78" stop-color="${metal[3]}"/><stop offset="1" stop-color="${metal[4]}"/></linearGradient>
-      <clipPath id="win${u}"><rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="24"/></clipPath>
-    </defs>
-    <rect width="${W}" height="${H}" rx="34" fill="url(#rim${u})"/>
-    <g clip-path="url(#win${u})"><rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="${b}"/>${art}</g>
-    <rect x="21" y="21" width="${W - 42}" height="${H - 42}" rx="19" fill="none" stroke="url(#rim${u})" stroke-width="1.6" opacity=".9"/>`;
+      ${icon(c.icon, 315, 300, 130, '#fff', 1.6)}</g>`,
+    /** fine metal line just inside the edge (on top of the art) */
+    keyline: `<defs>${rimDef(`rimk${u}`)}</defs><rect x="21" y="21" width="${W - 42}" height="${H - 42}" rx="19" fill="none" stroke="url(#rimk${u})" stroke-width="1.6" opacity=".9"/>`,
+  };
+}
+
+/** The art as one picture (for the saved image). */
+function baseSvg(c: CardData, _o = { x: 0, y: 0 }, _withPhoto = false, u = 'x') {
+  const p = artParts(c, u);
+  return `${p.frame}<defs><clipPath id="win${u}"><rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="24"/></clipPath></defs>
+    <g clip-path="url(#win${u})">${p.sky}${p.pattern}${p.hero}</g>${p.keyline}`;
 }
 
 /** Glass panels and words (in front of the photo), in the card's chosen layout. */
@@ -444,7 +453,7 @@ function Glitter({ x, y, seed, photo }: { x: number; y: number; seed: number; ph
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       ctx.save(); ctx.beginPath(); ctx.roundRect(0, 0, w, h, w * .054); ctx.clip();
-      const phase = (y * .075 + x * .06) * Math.PI;       // which facets face the light
+      const phase = (y * .05 + x * .04) * Math.PI;         // which facets face the light (slow, so grains glint rather than flicker)
       const band = .5 + y / 34 - x / 40;                 // where the light band crosses the card
       const hyp = Math.min(1, Math.hypot(x, y) / 16);
       const base = photo ? 0 : .2;
@@ -492,12 +501,12 @@ export function Card3D({ c, name, city, quote, hint = false, live = true, showca
   // Showcase: a slow figure-of-eight sway while nobody is touching it.
   useEffect(() => {
     if (!live || !showcase || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    let raf = 0, n = 0; const t0 = performance.now();
+    let raf = 0; const t0 = performance.now();
     const step = (now: number) => {
       raf = requestAnimationFrame(step);
-      if (drag.current || (n++ & 1)) return;            // ~30 fps is plenty for a slow sway
+      if (drag.current) return;
       const s = (now - t0) / 1000, k = Math.min(1, s / .8);   // ease in over the first moment
-      setT({ x: Math.sin(s * 1.3) * 7 * k, y: Math.sin(s * .9 + .6) * 11 * k, on: false });
+      setT({ x: Math.sin(s * 1.1) * 6 * k, y: Math.sin(s * .8 + .6) * 9 * k, on: false });
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
@@ -509,8 +518,10 @@ export function Card3D({ c, name, city, quote, hint = false, live = true, showca
   const release = () => { drag.current = false; if (!showcase) setT({ x: 0, y: 0, on: false }); };
   const o = { x: t.y * .9, y: -t.x * .9 }; // layer offsets in card units
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const base = useMemo(() => baseSvg(c, undefined, false, uid), [c, uid]);
-  const panels = useMemo(() => panelsSvg(c, name, city, quote, undefined, uid) + logoTag(c), [c, name, city, quote, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const parts = useMemo(() => artParts(c, uid), [c, uid]);
+  // The words and panels move as one layer; their own per-group offsets are for the saved image only.
+  const panels = useMemo(() => (panelsSvg(c, name, city, quote, undefined, uid) + logoTag(c)).replace(/ style="transform: translate\(calc\(var\(--ox[^"]*"/g, ''), [c, name, city, quote, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fx = live || glit;   // shine layers exist only while the card is (or is just leaving) 3D
   const mx = 50 + Math.max(-24, Math.min(24, t.y)) * 1.4, my = 50 - Math.max(-24, Math.min(24, t.x)) * 1.4;
   const handlers = live ? {
     onPointerDown: (e: React.PointerEvent) => { used(); drag.current = true; if (!scrollable) (e.currentTarget as Element).setPointerCapture?.(e.pointerId); move(e.clientX, e.clientY); },
@@ -521,18 +532,22 @@ export function Card3D({ c, name, city, quote, hint = false, live = true, showca
 
   return (
     <div className="v-tcg-wrap">
-      <div ref={ref} className={`v-holo${t.on ? ' on' : ''}${showHint ? ' wobble' : ''}${live ? '' : ' flat'}${scrollable ? ' scrolly' : ''}`} role="img"
+      <div ref={ref} className={`v-holo${t.on ? ' on' : ''}${showHint ? ' wobble' : ''}${live ? '' : ' flat'}${scrollable ? ' scrolly' : ''}${live && showcase ? ' sway' : ''}`} role="img"
         aria-label={`${name}'s card: ${c.multi ? `${c.multi.length} challenges` : c.title}, ${Math.floor(c.pct)}% done. “${QUOTES[quote]}”`}
         style={{ ['--rx' as string]: `${t.x}deg`, ['--ry' as string]: `${t.y}deg`, ['--mx' as string]: `${mx}%`, ['--my' as string]: `${my}%`, ['--hyp' as string]: `${Math.min(1, Math.hypot(t.x, t.y) / 16)}`, ['--ox' as string]: o.x, ['--oy' as string]: o.y }}
         {...handlers}>
         <div className="clip">
-          <svg viewBox={`0 0 ${W} ${H}`} className="layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: base }} />
-          <div className="foil" aria-hidden="true" />
-          <svg viewBox={`0 0 ${W} ${H}`} className="layer front" aria-hidden="true" dangerouslySetInnerHTML={{ __html: panels }} />
+          <svg viewBox={`0 0 ${W} ${H}`} className="layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: parts.frame }} />
+          <div className="win">
+            <svg viewBox={`0 0 ${W} ${H}`} className="layer d-sky" aria-hidden="true" dangerouslySetInnerHTML={{ __html: parts.sky }} />
+            <svg viewBox={`0 0 ${W} ${H}`} className="layer d-pat" aria-hidden="true" dangerouslySetInnerHTML={{ __html: parts.pattern }} />
+            {parts.hero ? <svg viewBox={`0 0 ${W} ${H}`} className="layer d-hero" aria-hidden="true" dangerouslySetInnerHTML={{ __html: parts.hero }} /> : null}
+          </div>
+          <svg viewBox={`0 0 ${W} ${H}`} className="layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: parts.keyline }} />
+          {fx ? <div className="foil" aria-hidden="true" /> : null}
+          <svg viewBox={`0 0 ${W} ${H}`} className="layer front d-front" aria-hidden="true" dangerouslySetInnerHTML={{ __html: panels }} />
           {glit ? <Glitter x={t.x} y={t.y} seed={uid.length * 97 + c.title.length * 31} photo={false} /> : null}
-          <div className="sheen" aria-hidden="true" />
-          <div className="gloss" aria-hidden="true" />
-          <div className="glare" aria-hidden="true" />
+          {fx ? <><div className="sheen" aria-hidden="true" /><div className="gloss" aria-hidden="true" /><div className="glare" aria-hidden="true" /></> : null}
           <div className="satin" aria-hidden="true" />
         </div>
       </div>
