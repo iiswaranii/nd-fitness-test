@@ -1,5 +1,4 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Icon } from '../components/Icon';
 import { useStore } from '../lib/store';
 import { dayMet, habitByKey } from '../lib/habits';
 import { addDays, diffDays, parse, today } from '../lib/dates';
@@ -147,31 +146,36 @@ export function DayChain({ c }: { c: Challenge }) {
   );
 }
 
-/** Small wins inside one challenge. */
+/** One kilometre stone, like those beside Indian roads: a coloured cap on a white stone, with the number painted on. */
+function Stone({ big, small, got }: { big: string; small: string; got: boolean }) {
+  return (
+    <svg viewBox="0 0 64 80" aria-hidden="true">
+      <path d="M8 78V30C8 13 18 4 32 4S56 13 56 30V78Z" className={got ? 'st' : 'st off'} />
+      {got ? <><path d="M8 34V30C8 13 18 4 32 4S56 13 56 30V34Z" className="cap" /><path d="M48 8C53 13 56 20 56 30V78H50V30C50 20 50 13 48 8Z" className="side" /></> : null}
+      <text x="32" y="59" textAnchor="middle" className="n">{big}</text><text x="32" y="71" textAnchor="middle" className="u">{small}</text>
+    </svg>
+  );
+}
+
+/** Small wins inside one challenge, as stones along the road. */
 export function Milestones({ c, p }: { c: Challenge; p: Progress }) {
   const { met } = useDaily(c);
+  const [ref, seen] = useInView<HTMLElement>();
   let best = 0, run = 0;
   met.forEach((m) => { run = m ? run + 1 : 0; best = Math.max(best, run); });
-  const any = met.some((m) => m);
   const list = [
-    { icon: 'check', name: 'First day', got: any },
-    { icon: 'sparkle', name: '3 in a row', got: best >= 3 },
-    { icon: 'sparkle', name: '7 in a row', got: best >= 7 },
-    { icon: 'pin', name: 'Halfway', got: p.pct >= 50 },
-    { icon: 'trophy', name: 'Finished', got: p.done },
+    { big: '1', small: 'day', name: 'First day', got: met.some((m) => m) },
+    { big: '3', small: 'days', name: '3 in a row', got: best >= 3 },
+    { big: '7', small: 'days', name: '7 in a row', got: best >= 7 },
+    { big: '½', small: 'way', name: 'Halfway', got: p.pct >= 50 },
+    { big: 'All', small: 'done', name: 'Finished', got: p.done },
   ];
-  const n = list.filter((x) => x.got).length;
+  const n = list.filter((x) => x.got).length, next = list.find((x) => !x.got);
   return (
-    <section className="v-miles-card v-rise">
-      <div className="v-sec-h" style={{ marginTop: 0 }}><h2>Milestones</h2><span>{n} of {list.length} unlocked</span></div>
-      <div className="v-miles">
-        {list.map((m, i) => (
-          <div key={m.name} className={m.got ? 'got' : ''} style={{ animationDelay: `${i * 70}ms` }}>
-            <span className="ic"><Icon name={m.got ? m.icon : 'shield'} /></span>
-            <b>{m.name}</b>
-          </div>
-        ))}
-      </div>
+    <section ref={ref} className={`v-panel v-stones v-rise${seen ? ' in' : ''}`}>
+      <h3 className="v-h">{n === list.length ? 'You passed every milestone' : n ? `${n} of ${list.length} milestones passed` : 'Your first milestone is one good day away'}</h3>
+      {next && n ? <p className="v-p">Next: {next.name === 'Finished' ? 'the finish line' : next.name.toLowerCase()}</p> : null}
+      <div className="row">{list.map((m, i) => <div key={m.name} className={m.got ? 'got' : ''} style={{ ['--i' as string]: i }}><Stone big={m.big} small={m.small} got={m.got} /><span>{m.name}</span></div>)}</div>
     </section>
   );
 }

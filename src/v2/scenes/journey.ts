@@ -1,4 +1,4 @@
-import { clamp, lerp, seeded, smooth, TAU, type MakePainter } from './engine';
+import { clamp, keep, lerp, seeded, smooth, TAU, type MakePainter } from './engine';
 import { landShapes, riverLines } from './geo';
 
 /**
@@ -52,7 +52,8 @@ const MARKS: { lon: number; lat: number; peak: boolean; s: number }[] = []; {
 const LIGHT = { sky: ['#F9DFBE', '#F2B98B'], sea: ['#CFE6DB', '#9CC9BF', '#6FA9A3'], land: '#FBF0D3', edge: '#C9AE7C', river: '#7FB9B4', grid: 'rgba(40,96,92,.13)', route: '#D9481F', ahead: 'rgba(122,52,22,.5)', ink: '#3A1D10', chip: 'rgba(255,251,242,.94)', rim: 'rgba(255,255,255,.55)', wheat: '#D9B45A', peak: '#C9AE8A', shade: '#A98C70' };
 const DARK = { sky: ['#3A2430', '#1D1519'], sea: ['#2F5A58', '#1F4243', '#122B2E'], land: '#D9C59A', edge: '#8F7A4E', river: '#4E8F8C', grid: 'rgba(255,255,255,.07)', route: '#FF7A45', ahead: 'rgba(255,190,150,.5)', ink: '#FFF1E2', chip: 'rgba(30,20,20,.88)', rim: 'rgba(255,255,255,.16)', wheat: '#A8873C', peak: '#B59C74', shade: '#8A7350' };
 
-export const journeyPainter = (total: number): MakePainter => (W, H) => {
+export const journeyPainter = (total: number): MakePainter => (W, H, scale) => {
+  const settled = keep(W, H, Math.min(scale, 2.5)); let lastAt = '', calm = 0;
   const land = landShapes(), rivers = riverLines();
   const cx = W / 2, cy = H / 2 + 4;
   const now = whereAt(total), lap = now.laps * ROUND, here = total - lap;
@@ -83,8 +84,9 @@ export const journeyPainter = (total: number): MakePainter => (W, H) => {
       const pr = (a: number, b: number, c: number) => { const x = a * cosO + b * sinO, y = -a * sinO + b * cosO; px = cx + R * y; py = cy - R * (c * cosA - x * sinA); pz = x * cosA + c * sinA; };
       const ll = (lon: number, lat: number) => { const k = Math.cos(lat * D); pr(k * Math.cos(lon * D), k * Math.sin(lon * D), Math.sin(lat * D)); };
 
-      const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, C.sky[0]); sky.addColorStop(1, C.sky[1]); g.fillStyle = sky; g.fillRect(0, 0, W, H);
       const globe = R < 400;
+      const ground = (g: CanvasRenderingContext2D) => {
+      const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, C.sky[0]); sky.addColorStop(1, C.sky[1]); g.fillStyle = sky; g.fillRect(0, 0, W, H);
       if (globe) { const s = g.createRadialGradient(cx, cy, R * .96, cx, cy, R * 1.22); s.addColorStop(0, C.rim); s.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = s; g.fillRect(0, 0, W, H); }
       g.save(); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip();
       const sea = g.createRadialGradient(cx - R * .35, cy - R * .4, 0, cx, cy, Math.min(R, 420)); sea.addColorStop(0, C.sea[0]); sea.addColorStop(.6, C.sea[1]); sea.addColorStop(1, globe ? C.sea[2] : C.sea[1]);
@@ -95,17 +97,22 @@ export const journeyPainter = (total: number): MakePainter => (W, H) => {
       for (let lo = Math.floor((lonC - reach) / gs) * gs; lo <= lonC + reach; lo += gs) { let on = false; for (let la = Math.max(-88, latC - reach); la <= Math.min(88, latC + reach); la += Math.max(1, gs / 4)) { ll(lo, la); if (pz > 0) { if (on) g.lineTo(px, py); else g.moveTo(px, py); on = true; } else on = false; } }
       for (let la = Math.floor((latC - reach) / gs) * gs; la <= latC + reach; la += gs) { if (Math.abs(la) > 88) continue; let on = false; for (let lo = lonC - reach; lo <= lonC + reach; lo += Math.max(1, gs / 4)) { ll(lo, la); if (pz > 0) { if (on) g.lineTo(px, py); else g.moveTo(px, py); on = true; } else on = false; } }
       g.stroke();
-      // land: points past the horizon are pushed to the rim so shapes close neatly
+      // land: where a coast passes over the horizon, the shape follows the rim (the short way) to where it comes back
       g.beginPath();
       for (const s of land) {
-        let any = false;
-        for (let i = 0; i < s.length; i += 2) { ll(s[i], s[i + 1]); if (pz > 0) { any = true; break; } }
-        if (!any) continue;
-        for (let i = 0; i < s.length; i += 2) {
-          ll(s[i], s[i + 1]);
-          if (pz < 0) { const dx = px - cx, dy = py - cy, l = Math.hypot(dx, dy) || 1; px = cx + (dx / l) * R * 1.01; py = cy + (dy / l) * R * 1.01; }
-          if (i) g.lineTo(px, py); else g.moveTo(px, py);
+        const n = s.length / 2; let first = -1, all = true;
+        for (let i = 0; i < n; i++) { ll(s[i * 2], s[i * 2 + 1]); if (pz <= 0) all = false; else if (first < 0) first = i; }
+        if (first < 0) continue;
+        // start at a point that has just come over the horizon
+        if (!all) for (let i = 0, was = false; i <= n; i++) { ll(s[(i % n) * 2], s[(i % n) * 2 + 1]); const vis = pz > 0; if (i && vis && !was) { first = i % n; break; } was = vis; }
+        let out = false, a0 = 0, aStart = 0;
+        const rim = (a: number, b: number) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; const m = Math.ceil(Math.abs(d) / .12); for (let i = 0; i <= m; i++) { const z = a + (d * i) / Math.max(1, m); g.lineTo(cx + Math.cos(z) * R * 1.01, cy + Math.sin(z) * R * 1.01); } };
+        for (let i = 0; i < n; i++) {
+          const j = (first + i) % n; ll(s[j * 2], s[j * 2 + 1]); const ang = Math.atan2(py - cy, px - cx);
+          if (!i) { g.moveTo(px, py); aStart = ang; a0 = ang; continue; }
+          if (pz > 0) { if (out) { rim(a0, ang); out = false; } g.lineTo(px, py); a0 = ang; } else out = true;
         }
+        if (out) rim(a0, aStart);
         g.closePath();
       }
       g.fillStyle = C.land; g.shadowColor = 'rgba(20,60,56,.35)'; g.shadowBlur = globe ? 4 : 10; g.shadowOffsetY = 2; g.fill(); g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
@@ -128,6 +135,11 @@ export const journeyPainter = (total: number): MakePainter => (W, H) => {
       }
       if (globe) { const sh = g.createRadialGradient(cx - R * .4, cy - R * .45, R * .3, cx, cy, R * 1.02); sh.addColorStop(0, 'rgba(255,255,255,.12)'); sh.addColorStop(.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, dark ? 'rgba(0,0,0,.6)' : 'rgba(60,20,10,.34)'); g.fillStyle = sh; g.globalAlpha = 1 - smooth(240, 400, R); g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
       g.restore();
+      };
+      // Once the camera has stopped, the map is one finished picture.
+      if (Math.abs(spin) < .05 && Math.abs(vel) < .5 && !hand) spin = vel = 0;
+      const view = `${R.toFixed(2)},${lon0.toFixed(5)},${lat0.toFixed(5)},${dark}`; calm = view === lastAt ? calm + 1 : 0; lastAt = view;
+      if (calm < 2) ground(g); else g.drawImage(settled(view, ground), 0, 0, W, H);
 
       // the route: a dashed line ahead to the next stop, and a solid thread for what's done
       const line = (a: number, b: number) => {

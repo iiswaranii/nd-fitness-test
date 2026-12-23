@@ -11,7 +11,8 @@ import type { Challenge } from '../lib/types';
 import { quoteFor } from './quotes';
 import { quickable, tapValue, targetOf } from './quick';
 import { useDaily } from './Journey';
-import { Donut, Num } from './viz';
+import { Num, useInView } from './viz';
+import { todayPct } from './Rings';
 import { useLeaveGuard } from './guard';
 import { CardMaker } from './CardMaker';
 
@@ -27,96 +28,120 @@ function streaks(met: (boolean | null)[]) {
   return { best, cur };
 }
 
-/**
- * The first thing a member sees in a challenge: how it's going, what to work on, and a nudge.
- * Written from their own days, so it's different for everyone and changes every day.
- */
-export function Summary({ c, p }: { c: Challenge; p: Progress }) {
-  const { allActivities } = useStore();
+const shortDay = (d: string) => parse(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+/** Every day of the challenge as one bar. Slide a finger along it to read a day. */
+function DayBars({ c }: { c: Challenge }) {
+  const { logs, allActivities } = useStore();
   const { days, per, met } = useDaily(c);
-  const N = totalDays(c);
-  const left = Math.max(0, diffDays(today(), c.end_date) + 1); // days left including today
-  const st = status(c);
-  const lines: { icon: string; text: string }[] = [];
-  let head: string;
-  let mood: 'good' | 'push' | 'done' = 'good';
-
-  if (c.category === 'habit') {
-    const good = p.metDays.length;
-    const need = Math.max(0, c.target - good);
-    const todayDone = met[met.length - 1] === true;
-    const room = left - (todayDone ? 1 : 0); // days still to come where a good day can be added
-    const { best, cur } = streaks(met);
-    const last7 = met.slice(-7);
-    const notLogged = met.slice(0, -1).filter((m) => m === null).length;
-    if (p.done) { head = 'Goal reached! Every day from here is a bonus.'; mood = 'done'; }
-    else if (need <= room && p.onTrack) head = `You’re on track: ${need} more good ${need === 1 ? 'day' : 'days'} to finish.`;
-    else if (need <= room) { head = `You can still make it: ${need} good days needed in the ${room} days left.`; mood = 'push'; }
-    else { head = `Finish strong: the full goal is out of reach, but every good day still counts.`; mood = 'push'; }
-    lines.push({ icon: 'check', text: `${last7.filter(Boolean).length} of your last ${last7.length} days were good days.` });
-    if (cur >= 2) lines.push({ icon: 'sparkle', text: `You’re on a ${cur}-day streak${best > cur ? ` (best ${best})` : ''}. Don’t break the chain!` });
-    else if (best >= 2) lines.push({ icon: 'sparkle', text: `Your best streak is ${best} days. Start a new one today.` });
-    if (notLogged) lines.push({ icon: 'edit', text: `${notLogged} ${notLogged === 1 ? 'day isn’t' : 'days aren’t'} logged yet. Fill ${notLogged === 1 ? 'it' : 'them'} in below.` });
-    // Hardest weekday, when there's enough to go on.
-    const miss: number[] = [0, 0, 0, 0, 0, 0, 0];
-    days.forEach((d, i) => { if (met[i] === false || (met[i] === null && i < days.length - 1)) miss[parse(d).getDay()]++; });
-    const worst = miss.indexOf(Math.max(...miss));
-    if (days.length >= 10 && miss[worst] >= 2) lines.push({ icon: 'info', text: `${WEEKDAY[worst]} are your toughest days. Plan ahead for the next one.` });
-  } else {
-    const done = p.value, need = Math.max(0, c.target - done);
-    const u = unitOf(c);
-    const elapsed = days.length;
-    const avg = elapsed ? done / elapsed : 0;
-    const perDay = left ? need / left : 0;
-    const act7 = per.slice(-7).filter((v) => v > 0).length;
-    const acts = allActivities.filter((a) => a.sport === c.sport && a.date >= c.start_date && a.date <= c.end_date && !a.removed_at);
-    const longest = acts.reduce((m, a) => Math.max(m, a.km), 0);
-    const moving = acts.reduce((s, a) => s + a.moving_s, 0);
-    if (p.done) { head = 'Goal reached! Every extra kilometre is a bonus.'; mood = 'done'; }
-    else if (avg >= perDay) head = `On track: ${fmtNum(+perDay.toFixed(1))} ${u} a day gets you to the finish.`;
-    else { head = `Pick up the pace: ${fmtNum(+perDay.toFixed(1))} ${u} a day from now on to finish.`; mood = 'push'; }
-    if (elapsed) lines.push({ icon: 'pulse', text: `You average ${fmtNum(+avg.toFixed(1))} ${u} a day so far.` });
-    lines.push({ icon: 'check', text: `Active on ${act7} of the last ${Math.min(7, elapsed)} days.` });
-    if (longest) lines.push({ icon: 'trophy', text: `Longest so far: ${longest.toFixed(1)} km${moving ? ` · ${fmtDur(moving)} moving in total` : ''}.` });
-  }
-  if (st !== 'active') head = p.done ? 'You finished this one. Well done!' : 'This challenge is over. Thank you for taking part!';
-
+  const [ref, seen] = useInView<HTMLDivElement>();
+  const [sel, setSel] = useState<number | null>(null);
+  const N = totalDays(c), act = c.category === 'activity', h = habitByKey(c.habit_key);
+  const g = Math.ceil(N / 92);   // very long challenges: a few days per bar
+  const bars = useMemo(() => {
+    const day = days.map((d, i) => (act ? per[i] : met[i] === null ? 0 : Math.max(todayPct(c, logs, allActivities, d) / 100, met[i] ? 1 : .08)));
+    const top = act ? Math.max(...per, .001) : 1;
+    return Array.from({ length: Math.ceil(N / g) }, (_, k) => {
+      const part = day.slice(k * g, k * g + g); if (!part.length) return { k: 'next', v: 0 };
+      const v = part.reduce((q, x) => q + x, 0) / part.length / top, m = met.slice(k * g, k * g + g);
+      return { k: v > 0 ? (m.some(Boolean) ? 'yes' : 'no') : 'none', v };
+    });
+  }, [c, days, per, met, logs, allActivities, N, g, act]);
+  const at = (e: React.PointerEvent) => { const r = e.currentTarget.getBoundingClientRect(); setSel(Math.max(0, Math.min(Math.ceil(days.length / g) - 1, Math.floor(((e.clientX - r.left) / r.width) * bars.length)))); };
+  const say = () => {
+    if (sel === null) return null; const i = Math.min(days.length - 1, sel * g), d = days[i], when = d === today() ? 'Today' : parse(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    const l = logs.find((x) => x.challenge_id === c.id && x.date === d);
+    return `${when}: ${act ? (per[i] ? `${fmtNum(+per[i].toFixed(1))} ${unitOf(c)}` : 'rest day') : met[i] === null ? 'not logged' : h?.kind === 'amount' && l ? fmtAmount(l.value, h.unit) : h?.kind === 'time' && l ? fmtClock(l.value) : met[i] ? 'done' : 'missed'}`;
+  };
   return (
-    <div className={`v-coach v-rise ${mood}`}>
-      <div className="v-coach-h">
-        <Donut pct={p.pct} size={78} stroke={9} color="#fff" track="rgba(255,255,255,.22)"><b style={{ fontSize: 18 }}><Num value={Math.floor(p.pct)} />%</b></Donut>
-        <div>
-          <span className="k">{mood === 'done' ? '🏆' : mood === 'push' ? '💪' : '✨'} Your summary · day {Math.min(N, days.length)} of {N}</span>
-          <b>{head}</b>
-        </div>
+    <div ref={ref} className={`v-days${seen ? ' in' : ''}`}>
+      <div className="bars" style={{ gap: N > 45 ? 1.5 : 3 }} role="img" aria-label={`${met.filter(Boolean).length} of ${days.length} days so far`}
+        onPointerDown={at} onPointerMove={(e) => { if (sel !== null || e.pointerType === 'mouse') at(e); }} onPointerUp={() => setSel(null)} onPointerCancel={() => setSel(null)} onPointerLeave={() => setSel(null)}>
+        {bars.map((b, i) => <i key={i} className={`${b.k}${sel === i ? ' on' : ''}`} style={{ ['--h' as string]: Math.max(b.v, .0), transitionDelay: seen ? `${i * (420 / bars.length)}ms` : undefined }} />)}
       </div>
-      <ul>{lines.slice(0, 3).map((l, i) => <li key={i} style={{ animationDelay: `${.15 + i * .08}s` }}><span className="li"><Icon name={l.icon} /></span>{l.text}</li>)}</ul>
-      <p className="why"><b>Why it matters:</b> {quoteFor(c)}</p>
+      <div className="ends">{sel === null ? <><span>{shortDay(c.start_date)}</span><span>{shortDay(c.end_date)}</span></> : <b>{say()}</b>}</div>
     </div>
   );
 }
 
-/** Big numbers row for the top of "Me". */
-export function StatsRow({ c, p }: { c: Challenge; p: Progress }) {
-  const { met, per } = useDaily(c);
-  const { best, cur } = streaks(met);
+/**
+ * The first thing a member sees in a challenge: how far they have come, every day of it, and what to do next.
+ * Written from their own days, so it's different for everyone and changes every day.
+ */
+export function Summary({ c, p }: { c: Challenge; p: Progress }) {
+  const { days, met } = useDaily(c);
+  const N = totalDays(c);
+  const left = Math.max(0, diffDays(today(), c.end_date) + 1); // days left including today
+  const st = status(c);
+  let head: string, more = '';
+
   if (c.category === 'habit') {
-    const logged = met.filter((m) => m !== null).length;
-    return (
-      <div className="v-stats3 v-tiles">
-        <div><span className="si g"><Icon name="check" /></span><div className="v"><Num value={p.metDays.length} /><small>/ {c.target}</small></div><div className="k">Good days</div></div>
-        <div><span className="si o"><Icon name="sparkle" /></span><div className="v"><Num value={cur} /><small>best {best}</small></div><div className="k">Streak</div></div>
-        <div><span className="si b"><Icon name="pulse" /></span><div className="v"><Num value={logged ? Math.round((p.metDays.length / met.length) * 100) : 0} />%</div><div className="k">Success</div></div>
-      </div>
-    );
+    const need = Math.max(0, c.target - p.metDays.length);
+    const room = left - (met[met.length - 1] === true ? 1 : 0); // days still to come where a good day can be added
+    const notLogged = met.slice(0, -1).filter((m) => m === null).length;
+    if (p.done) head = 'Goal reached! Every day from here is a bonus.';
+    else if (need <= room && p.onTrack) head = `You’re on track. ${need} more good ${need === 1 ? 'day' : 'days'} to finish.`;
+    else if (need <= room) head = `You can still make it: ${need} good days in the ${room} days left.`;
+    else head = 'The full goal is out of reach now, but every good day still counts.';
+    // Hardest weekday, when there's enough to go on.
+    const miss: number[] = [0, 0, 0, 0, 0, 0, 0];
+    days.forEach((d, i) => { if (met[i] === false || (met[i] === null && i < days.length - 1)) miss[parse(d).getDay()]++; });
+    const worst = miss.indexOf(Math.max(...miss));
+    if (notLogged) more = `${notLogged} ${notLogged === 1 ? 'day isn’t' : 'days aren’t'} logged yet. You can fill ${notLogged === 1 ? 'it' : 'them'} in below.`;
+    else if (days.length >= 10 && miss[worst] >= 2) more = `${WEEKDAY[worst]} are your toughest days. Plan ahead for the next one.`;
+  } else {
+    const need = Math.max(0, c.target - p.value), u = unitOf(c), avg = days.length ? p.value / days.length : 0, perDay = left ? need / left : 0;
+    if (p.done) head = 'Goal reached! Every extra kilometre is a bonus.';
+    else if (avg >= perDay) head = `You’re on track. ${fmtNum(+perDay.toFixed(1))} ${u} a day gets you to the finish.`;
+    else head = `Pick up the pace: ${fmtNum(+perDay.toFixed(1))} ${u} a day from now on.`;
+    if (days.length && !p.done) more = `You average ${fmtNum(+avg.toFixed(1))} ${u} a day so far.`;
   }
-  const active = per.filter((v) => v > 0).length;
+  if (st !== 'active') { head = p.done ? 'You finished this one. Well done!' : 'This challenge is over. Thank you for taking part!'; more = ''; }
+
   return (
-    <div className="v-stats3 v-tiles">
-      <div><span className="si g"><Icon name={c.sport ?? 'walk'} /></span><div className="v"><Num value={p.value} decimals={p.value % 1 ? 1 : 0} /><small>{unitOf(c)}</small></div><div className="k">Done</div></div>
-      <div><span className="si o"><Icon name="cal" /></span><div className="v"><Num value={active} /></div><div className="k">Active days</div></div>
-      <div><span className="si b"><Icon name="trophy" /></span><div className="v"><Num value={Math.floor(p.pct)} />%</div><div className="k">Complete</div></div>
-    </div>
+    <section className="v-sum v-rise">
+      <div className="top">
+        <b className="big"><Num value={p.value} decimals={p.value % 1 && p.value < 1000 ? 1 : 0} /></b>
+        <span className="of">{unitOf(c)}<br />of {fmtNum(c.target)}</span>
+        <span className="meta">{p.done ? 'Goal reached' : `${Math.floor(p.pct)}% done`}<br />Day {Math.min(N, Math.max(1, days.length))} of {N}</span>
+      </div>
+      <DayBars c={c} />
+      <p className="head">{head}</p>
+      {more ? <p className="more">{more}</p> : null}
+      <p className="why">{quoteFor(c)}</p>
+    </section>
+  );
+}
+
+/** Your chain: the last two weeks as linked beads, and the figures behind them. */
+export function StatsRow({ c, p }: { c: Challenge; p: Progress }) {
+  const { allActivities } = useStore();
+  const { days, met, per } = useDaily(c);
+  const [ref, seen] = useInView<HTMLElement>();
+  const { best, cur } = streaks(met);
+  const from = Math.max(0, met.length - 14), last = met.slice(from);
+  let facts: [string, React.ReactNode][];
+  if (c.category === 'habit') {
+    facts = [['Success rate', <><Num value={met.length ? Math.round((p.metDays.length / met.length) * 100) : 0} />%</>], ['Best streak', <><Num value={best} /> {best === 1 ? 'day' : 'days'}</>], ['Still to do', <><Num value={Math.max(0, c.target - p.metDays.length)} /> {c.target - p.metDays.length === 1 ? 'day' : 'days'}</>]];
+  } else {
+    const acts = allActivities.filter((a) => a.sport === c.sport && a.date >= c.start_date && a.date <= c.end_date && !a.removed_at);
+    const longest = acts.reduce((m, a) => Math.max(m, a.km), 0), moving = acts.reduce((s, a) => s + a.moving_s, 0);
+    facts = [['Days out', <Num value={per.filter((v) => v > 0).length} />], ['Longest', <><Num value={longest} decimals={longest % 1 ? 1 : 0} /> km</>], moving ? ['Time moving', <>{fmtDur(moving)}</>] : ['Best streak', <Num value={best} />]];
+  }
+  const line = cur >= 2 ? (cur >= best ? 'Your longest streak so far. Keep it going.' : `Your best is ${best}. Keep it going.`) : best >= 2 ? `Your best so far is ${best} days in a row.` : 'Two good days in a row and it begins.';
+  return (
+    <section ref={ref} className={`v-panel v-beads v-rise${seen ? ' in' : ''}`}>
+      <h3 className="v-h">{cur >= 2 ? <><Num value={cur} /> days in a row</> : cur === 1 ? 'One day done. Tomorrow makes it a streak' : 'Start a new streak today'}</h3>
+      <p className="v-p">{line}</p>
+      <ol aria-label="Last two weeks">
+        {last.map((m, i) => (
+          <li key={days[from + i]} className={`${m ? 'yes' : m === false ? 'no' : 'none'}${m && last[i + 1] ? ' link' : ''}`} style={{ ['--i' as string]: i }} aria-label={`${parse(days[from + i]).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}: ${m ? 'done' : 'not done'}`}>
+            <i /><span>{parse(days[from + i]).toLocaleDateString('en-GB', { weekday: 'narrow' })}</span>
+          </li>
+        ))}
+      </ol>
+      <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    </section>
   );
 }
 

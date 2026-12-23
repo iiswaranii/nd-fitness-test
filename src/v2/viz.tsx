@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cameBack } from './navdir';
 
+/* Tiny custom tags for the rolling numbers, so page styles for span, b or i never touch them. */
+type Tag = React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement>;
+declare module 'react' { namespace JSX { interface IntrinsicElements { 'n-r': Tag; 'n-v': Tag; 'n-d': Tag; 'n-g': Tag; 'n-s': Tag; 'n-c': Tag } } }
+
 /** Animates a number from 0 (or its last value) to `to` when it first shows and whenever it changes. */
 export function useCountUp(to: number, ms = 900): number {
   const [v, setV] = useState(() => (cameBack() ? to : 0));
@@ -21,28 +25,30 @@ export function useCountUp(to: number, ms = 900): number {
 }
 
 /**
- * A number that counts up. It writes straight to the page instead of re-rendering React 60 times a second,
- * so a screen full of numbers stays smooth while it slides in.
+ * A number on little drums, like an odometer: each figure rolls to its place, the last one settling last.
+ * Only whole strips slide (nothing is re-rendered), and screen readers get the plain number.
  */
+const STRIP = '0\n1\n2\n3\n4\n5\n6\n7\n8\n9';
 export function Num({ value, decimals = 0, suffix = '' }: { value: number; decimals?: number; suffix?: string }) {
+  const text = value.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
+  const [on, setOn] = useState(() => cameBack());
   const ref = useRef<HTMLSpanElement>(null);
-  const from = useRef(cameBack() ? value : 0);
-  const f = (x: number) => x.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
   useEffect(() => {
-    const el = ref.current; if (!el) return;
-    const a = from.current, b = value;
-    if (a === b || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = f(b); from.current = b; return; }
-    const t0 = performance.now();
-    let raf = 0;
-    const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = f(a + (b - a) * e);
-      if (k < 1) raf = requestAnimationFrame(step); else from.current = b;
-    };
-    raf = requestAnimationFrame(step);
-    return () => { cancelAnimationFrame(raf); from.current = b; };
-  }, [value, decimals, suffix]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <span ref={ref} className="v-num">{f(from.current)}</span>;
+    if (on || !ref.current) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setOn(true); io.disconnect(); } });
+    io.observe(ref.current); return () => io.disconnect();
+  }, [on]);
+  const n = text.length;
+  return (
+    <span ref={ref} className="v-num">
+      <n-r>{text}</n-r>
+      <n-v aria-hidden="true">
+        {[...text].map((ch, i) => /\d/.test(ch)
+          ? <n-d key={n - i}><n-g>{ch}</n-g><n-s style={{ transform: `translate(-50%, ${on ? -10 * +ch : 0}%)`, transitionDuration: `${.75 + Math.min(i, 5) * .16}s` }}>{STRIP}</n-s></n-d>
+          : <n-c key={n - i}>{ch}</n-c>)}
+      </n-v>
+    </span>
+  );
 }
 
 /** Becomes true once the element scrolls into view, so charts animate when you reach them. */
@@ -73,7 +79,7 @@ export function Donut({ pct, size = 120, stroke = 14, children, color = 'var(--a
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
           strokeDasharray={L} strokeDashoffset={seen ? L * (1 - p / 100) : L} transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          style={{ transition: 'stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1)' }} />
+          style={{ transition: 'stroke-dashoffset 1.5s var(--spring)' }} />
       </svg>
       <div className="v-donut-c">{children}</div>
     </div>
@@ -96,7 +102,7 @@ export function PieRing({ parts, size = 132, stroke = 18, children }: { parts: {
           if (len <= 0) return null;
           return <circle key={i} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={p.color} strokeWidth={stroke}
             strokeDasharray={`${seen ? Math.max(0, len - gap) : 0} ${L}`} strokeDashoffset={-off}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: `stroke-dasharray .9s cubic-bezier(.2,.8,.2,1) ${i * .15}s` }} />;
+            transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: `stroke-dasharray 1.2s var(--spring) ${i * .15}s` }} />;
         })}
       </svg>
       <div className="v-donut-c">{children}</div>

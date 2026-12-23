@@ -121,3 +121,13 @@ export function bird(g: CanvasRenderingContext2D, x: number, y: number, s: numbe
   g.beginPath(); g.moveTo(x - s, y - flap * s * .45); g.quadraticCurveTo(x - s * .45, y - s * .28 - flap * s * .2, x, y);
   g.quadraticCurveTo(x + s * .45, y - s * .28 - flap * s * .2, x + s, y - flap * s * .45); g.stroke();
 }
+
+/** A picture that is only repainted when its key changes (once the scene has settled, not at all). */
+export function keep(w: number, h: number, scale: number) {
+  const cv = document.createElement('canvas'); let had = ''; let c: CanvasRenderingContext2D | null = null;
+  return (key: string, paint: (g: CanvasRenderingContext2D) => void) => {
+    if (key === had) return cv; had = key;
+    if (!c) { cv.width = Math.round(w * scale); cv.height = Math.round(h * scale); c = cv.getContext('2d')!; }
+    c.setTransform(scale, 0, 0, scale, 0, 0); c.clearRect(0, 0, w, h); c.save(); paint(c); c.restore(); return cv;
+  };
+}

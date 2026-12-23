@@ -13,6 +13,7 @@ import type { Challenge, HabitLog, Participant } from '../lib/types';
 import { quoteFor } from './quotes';
 import { EDIT_DAYS, quickable, tapValue, targetOf } from './quick';
 import { factsFor, homeOf } from './facts';
+import { FactArt } from './FactArt';
 import { Area, Bars, Columns, Donut, Num, PieRing } from './viz';
 import { DayChain, JourneyPath } from './Journey';
 import { Together } from './Together';
@@ -205,27 +206,21 @@ export function MyStats({ c, p }: { c: Challenge; p: Progress }) {
   );
 }
 
-const EMOJI: Record<string, string> = { pin: '🗺️', sparkle: '🔥', walk: '🏟️', trophy: '🏅', drop: '💧', moon: '🌙', clock: '⏱️', check: '🌱' };
-
 /**
  * One fun fact at a time, made from the member's own numbers. A new one each day (and when there's
  * something new to say after logging).
  */
 export function FunFacts({ c, p }: { c: Challenge; p: Progress }) {
   const { logs } = useStore();
-  const { profile, user } = useSession();
+  const { profile } = useSession();
   const facts = factsFor(c, p, logs as HabitLog[], homeOf(profile?.city, profile?.state, profile?.country));
   if (!facts.length) return null;
   const n = Math.floor(Date.now() / 864e5);
   const f = facts[(n + c.id.length) % facts.length];
-  const first = (profile?.full_name || user?.name || '').split(' ')[0];
   return (
-    <section className="v-funfact v-rise" aria-label="Your fun fact">
-      <span className="em" aria-hidden="true">{EMOJI[f.icon] ?? '✨'}</span>
-      <span className="k">{first ? `Just for you, ${first}` : 'Just for you'} · from your {c.category === 'activity' ? 'kilometres' : 'days'} so far</span>
-      <b>{f.title}</b>
-      <p>{f.text}</p>
-      <span className="ft">A new fun fact tomorrow ✨</span>
+    <section className="v-ff v-rise" aria-label="Fun fact">
+      <FactArt f={f} />
+      <div className="bd"><h3 className="v-h">{f.title}</h3><p className="v-p">{f.text}</p></div>
     </section>
   );
 }

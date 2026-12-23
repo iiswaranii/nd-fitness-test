@@ -1,4 +1,4 @@
-import { bird, clamp, fillRidge, layer, lerp, mix, ramp, ridge, seeded, smooth, TAU, vertical, type MakePainter } from './engine';
+import { bird, clamp, fillRidge, keep, layer, lerp, mix, ramp, ridge, seeded, smooth, TAU, vertical, type MakePainter } from './engine';
 
 /** A row of Punjab poplars as a dark cut-out, painted once. */
 function poplars(W: number, H: number, scale: number, seed: number, count: number, base: number, size: number, color: string) {
@@ -28,8 +28,8 @@ export const sunrisePainter: MakePainter = (W, H, scale) => {
   const stars = Array.from({ length: 70 }, () => ({ x: r() * W, y: r() * horizon * .85, s: .5 + r() * 1.1, w: r() * TAU }));
   const flowers = Array.from({ length: 620 }, () => { const d = Math.pow(r(), .55); return { d, x: (r() - .5) * 2.6, s: .6 + r() * .7, c: r(), w: r() * TAU }; }).sort((a, b) => a.d - b.d);
   const birds = Array.from({ length: 9 }, (_, i) => ({ x: r() * W, y: 40 + r() * 60, s: 4 + r() * 3.5, v: 9 + r() * 6, f: r() * TAU + i }));
-  const tint = document.createElement('canvas'); tint.width = back.width; tint.height = back.height; const tg = tint.getContext('2d')!;
-  const stained = (img: HTMLCanvasElement, c: string) => { tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, tint.width, tint.height); tg.drawImage(img, 0, 0); tg.globalCompositeOperation = 'source-in'; tg.fillStyle = c; tg.fillRect(0, 0, tint.width, tint.height); return tint; };
+  const stainB = keep(W, H, sc), stainF = keep(W, H, sc);
+  const stained = (at: typeof stainB, img: HTMLCanvasElement, c: string) => at(c, (q) => { q.drawImage(img, 0, 0, W, H); q.globalCompositeOperation = 'source-in'; q.fillStyle = c; q.fillRect(0, 0, W, H); });
   const hill = ridge(6, 9, .018, .5);
   return {
     paint(g, { t, dt, p }) {
@@ -46,17 +46,20 @@ export const sunrisePainter: MakePainter = (W, H, scale) => {
       for (let i = 0; i < 6; i++) { const cy = 46 + i * 19, w = 90 + ((i * 53) % 90), x = ((i * 97 + t * (2 + i * .4)) % (W + 240)) - 130; const c = g.createLinearGradient(x, 0, x + w, 0); const col = ramp([[0, '#6B4A7C'], [.35, '#F58E72'], [.7, '#FFD9A6'], [1, '#FFFFFF']], p, .55); c.addColorStop(0, 'rgba(255,255,255,0)'); c.addColorStop(.5, col); c.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = c; g.beginPath(); g.ellipse(x + w / 2, cy, w / 2, 2.6 + (i % 3), 0, 0, TAU); g.fill(); }
       const haze = ramp([[0, '#3A2650'], [.35, '#9A5670'], [.7, '#C99A8A'], [1, '#9DB79C']], p), tree = ramp([[0, '#1C1533'], [.4, '#4A2A48'], [.75, '#5B5A4A'], [1, '#48703F']], p), treeN = ramp([[0, '#130E26'], [.4, '#33203A'], [.75, '#3F4232'], [1, '#2F5A30']], p);
       fillRidge(g, hill, horizon - 5, W, horizon + 6, haze);
-      g.drawImage(stained(back, tree), 0, 0, W, H);
+      g.drawImage(stained(stainB, back, tree), 0, 0, W, H);
       // village
       const vx = 26, vy = horizon + 5; g.fillStyle = tree; for (const [x, w, h] of HOUSES) g.fillRect(vx + x, vy - h, w, h + 2);
       g.fillRect(vx + 116, vy - 40, 2, 14); g.fillRect(vx + 126, vy - 40, 2, 14); g.beginPath(); g.ellipse(vx + 122, vy - 42, 9, 5, 0, 0, TAU); g.fill();
       const lamps = 1 - smooth(.55, .8, p); HOUSES.forEach(([x, w, h], i) => { if (i % 2 && p < .08) return; g.fillStyle = `rgba(255,205,110,${lamps * (.8 + .2 * Math.sin(t * 3 + i))})`; g.fillRect(vx + x + w * .3, vy - h * .62, 4, 5); if (w > 28) g.fillRect(vx + x + w * .66, vy - h * .62, 4, 5); });
-      g.drawImage(stained(front, treeN), 0, 0, W, H);
+      g.drawImage(stained(stainF, front, treeN), 0, 0, W, H);
       // mustard field in rows, running to the horizon
       g.fillStyle = vertical(g, horizon, H, ramp([[0, '#2A1E36'], [.4, '#7A5236'], [.75, '#C99A2C'], [1, '#D9B02A']], p), ramp([[0, '#140F20'], [.4, '#3A3222'], [.75, '#5C6A22'], [1, '#5E8A2C']], p)); g.fillRect(0, horizon + 3, W, H);
       const vX = W * .46; for (let i = -11; i <= 11; i++) { g.beginPath(); g.moveTo(vX + i * 3, horizon + 4); g.lineTo(vX + i * 58 - 6, H); g.lineTo(vX + i * 58 + 7 + Math.abs(i), H); g.closePath(); g.fillStyle = ramp([[0, '#0E0A18'], [.4, '#2B2618'], [1, '#3F6A22']], p, .45); g.fill(); }
       const petal = ramp([[0, '#5A4654'], [.35, '#B5783C'], [.7, '#F6BE2E'], [1, '#FFD72E']], p), petal2 = ramp([[0, '#43364A'], [.35, '#8E5A34'], [.7, '#E09A1E'], [1, '#F2B705']], p);
-      for (const f of flowers) { const y = lerp(horizon + 5, H + 6, f.d * f.d), x = vX + f.x * lerp(120, 360, f.d) + Math.sin(t * 1.3 + f.w + f.x * 3) * 2.4 * f.d, s = f.s * lerp(.7, 4.6, f.d * f.d); if (x < -6 || x > W + 6) continue; g.fillStyle = f.c < .6 ? petal : petal2; g.beginPath(); g.arc(x, y, s, 0, TAU); g.fill(); if (f.d > .8) { g.fillStyle = `rgba(255,255,220,${.5 * p})`; g.beginPath(); g.arc(x - s * .3, y - s * .35, s * .35, 0, TAU); g.fill(); } }
+      // all flowers of one colour are one shape, which is far quicker than 620 small ones
+      const at: [number, number, number][][] = [[], [], []];
+      for (const f of flowers) { const y = lerp(horizon + 5, H + 6, f.d * f.d), x = vX + f.x * lerp(120, 360, f.d) + Math.sin(t * 1.3 + f.w + f.x * 3) * 2.4 * f.d, s = f.s * lerp(.7, 4.6, f.d * f.d); if (x < -6 || x > W + 6) continue; at[f.c < .6 ? 0 : 1].push([x, y, s]); if (f.d > .8) at[2].push([x - s * .3, y - s * .35, s * .35]); }
+      [petal2, petal, `rgba(255,255,220,${.5 * p})`].forEach((c, i) => { g.fillStyle = c; g.beginPath(); for (const [x, y, s] of at[[1, 0, 2][i]]) { g.moveTo(x + s, y); g.arc(x, y, s, 0, TAU); } g.fill(); });
       // mist lying in the field, thinning as the sun climbs
       for (let i = 0; i < 4; i++) { const a = (.34 - i * .05) * (1 - smooth(.55, 1, p)) * smooth(0, .2, p + .1); const y = horizon + 8 + i * 13; const m = g.createLinearGradient(0, y - 9, 0, y + 9); const c = ramp([[0, '#6A4A78'], [.4, '#F5B79C'], [1, '#FFF6DE']], p, a); m.addColorStop(0, 'rgba(255,255,255,0)'); m.addColorStop(.5, c); m.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = m; g.fillRect(0, y - 9, W, 18); }
       const fly = smooth(.35, .55, p); if (fly > 0) { g.globalAlpha = fly; for (const b of birds) { b.x += b.v * dt; if (b.x > W + 20) b.x = -20; bird(g, b.x, b.y + Math.sin(t * .8 + b.f) * 5, b.s, Math.sin(t * 7 + b.f), treeN); } g.globalAlpha = 1; }

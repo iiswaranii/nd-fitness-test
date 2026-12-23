@@ -1,4 +1,4 @@
-import { bird, clamp, fillRidge, layer, lerp, mix, ridge, seeded, smooth, TAU, vertical, type MakePainter } from './engine';
+import { bird, clamp, fillRidge, keep, layer, lerp, mix, ridge, seeded, smooth, TAU, vertical, type MakePainter } from './engine';
 
 type Limb = { x: number; y: number; ang: number; len: number; w: number; born: number; dur: number; kids: Limb[]; depth: number; sway: number };
 type Leaf = { limb: Limb; at: number; ox: number; oy: number; s: number; a: number; born: number; c: number; w: number };
@@ -17,7 +17,8 @@ export const treePainter: MakePainter = (W, H, scale) => {
     if (depth === 5 && r() < .24) fruit.push({ limb: l, ox: (r() - .5) * 10, born: .72 + r() * .25, s: 4.6 + r() * 1.6, w: r() * TAU });
     return l;
   };
-  const root = grow(0, 0, 58, 15, -.14);
+  const root = grow(0, 0, 58, 15, -.14), bs = Math.min(scale, 2.5), wood = keep(W, H, bs), crown = [0, 1, 2, 3].map(() => keep(W, H, bs)), ripe = keep(W, H, bs);
+  let lastP = -1, calm = 0;
   leaves.sort((a, b) => a.c - b.c);
   const greens = ['#24572F', '#2F6E38', '#3C8442', '#54A04C', '#7FBE55', '#B5D86A'];
   const leafImg = greens.map((c) => layer(16, 8, Math.min(scale * 1.5, 4), (g) => { g.fillStyle = c; g.beginPath(); g.moveTo(.5, 4); g.quadraticCurveTo(7, -1.6, 15.5, 4); g.quadraticCurveTo(7, 9.6, .5, 4); g.fill(); g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = .5; g.beginPath(); g.moveTo(1, 4); g.lineTo(14, 4); g.stroke(); }));
@@ -43,18 +44,29 @@ export const treePainter: MakePainter = (W, H, scale) => {
         for (const c of l.kids) place(c, ex, ey, aa * .86);
       };
       place(root, W / 2, gy + 5, 0);
-      g.lineCap = 'round';
-      for (const l0 of limbs) { const l = l0 as Limb & { k: number; ex: number; ey: number }; if (l.k <= 0) continue; const w = Math.max(.7, l.w * size * (.35 + .65 * p) * (.5 + .5 * l.k)); g.strokeStyle = l.depth < 2 ? '#5A3B28' : '#6C4830'; g.lineWidth = w; g.beginPath(); g.moveTo(l.x, l.y); g.lineTo(l.ex, l.ey); g.stroke(); if (w > 3) { g.strokeStyle = 'rgba(214,160,110,.38)'; g.lineWidth = w * .24; g.beginPath(); g.moveTo(l.x + w * .24, l.y); g.lineTo(l.ex + w * .2, l.ey); g.stroke(); } }
+      const limbsOn = (g: CanvasRenderingContext2D) => { g.lineCap = 'round';
+      for (const l0 of limbs) { const l = l0 as Limb & { k: number; ex: number; ey: number }; if (l.k <= 0) continue; const w = Math.max(.7, l.w * size * (.35 + .65 * p) * (.5 + .5 * l.k)); g.strokeStyle = l.depth < 2 ? '#5A3B28' : '#6C4830'; g.lineWidth = w; g.beginPath(); g.moveTo(l.x, l.y); g.lineTo(l.ex, l.ey); g.stroke(); if (w > 3) { g.strokeStyle = 'rgba(214,160,110,.38)'; g.lineWidth = w * .24; g.beginPath(); g.moveTo(l.x + w * .24, l.y); g.lineTo(l.ex + w * .2, l.ey); g.stroke(); } } };
       // a seedling's first two leaves
       const sd = 1 - smooth(.06, .16, p); if (sd > 0) { const l = root as Limb & { ex: number; ey: number }; for (const s of [-1, 1]) { g.save(); g.translate(l.ex, l.ey); g.rotate(-Math.PI / 2 + s * .95 + gust * .05); g.globalAlpha = sd; g.drawImage(leafImg[4], 0, -5, 22, 11); g.restore(); } }
-      for (const f of leaves) {
-        const l = f.limb as Limb & { k: number; ex: number; ey: number }; const drop = l.depth < 4 ? 1 - smooth(l.born + .3, l.born + .46, p) : 1, k = smooth(f.born, f.born + .08, p + .02) * drop; if (k <= 0 || l.k < .3) continue;
+      const leavesOn = (g: CanvasRenderingContext2D, part: number) => leaves.forEach((f, n) => {
+        if (part >= 0 && Math.floor((n / leaves.length) * 4) !== part) return;
+        const l = f.limb as Limb & { k: number; ex: number; ey: number }; const drop = l.depth < 4 ? 1 - smooth(l.born + .3, l.born + .46, p) : 1, k = smooth(f.born, f.born + .08, p + .02) * drop; if (k <= 0 || l.k < .3) return;
         const x = lerp(l.x, l.ex, f.at) + f.ox * size * k, y = lerp(l.y, l.ey, f.at) + f.oy * size * k, s = f.s * size * k * 1.7;
         g.save(); g.translate(x, y); g.rotate(f.a + Math.sin(t * 2.2 + f.w) * .12 + gust * .08); g.drawImage(leafImg[Math.min(5, Math.floor(f.c * 5 + (y < gy - 150 * size ? .9 : 0)))], 0, -s * .25, s, s * .5); g.restore();
-      }
-      for (const f of fruit) {
+      });
+      const fruitOn = (g: CanvasRenderingContext2D) => { for (const f of fruit) {
         const k = smooth(f.born, f.born + .06, p + .01); if (k <= 0) continue; const l = f.limb as Limb & { ex: number; ey: number }; const sw = Math.sin(t * 1.6 + f.w) * .1 + gust * .08, x = l.ex + f.ox * size, y = l.ey + 5, s = f.s * k * size * 1.25;
         g.save(); g.translate(x, y); g.rotate(sw); g.strokeStyle = '#4F6B33'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -4); g.lineTo(0, 5); g.stroke(); const q = g.createRadialGradient(-s * .3, 5 + s * .5, 0, 0, 5 + s, s * 1.8); q.addColorStop(0, '#FFE98A'); q.addColorStop(.55, '#FFB52E'); q.addColorStop(1, '#D9541E'); g.fillStyle = q; g.beginPath(); g.ellipse(0, 5 + s, s * .82, s * 1.12, .25, 0, TAU); g.fill(); g.restore();
+      } };
+      // While it grows every leaf is drawn; once grown, the crown is a few finished pictures leaning in the wind.
+      calm = Math.abs(p - lastP) < 1e-6 ? calm + 1 : 0; lastP = p; const key = p.toFixed(4);
+      if (calm < 2) { limbsOn(g); leavesOn(g, -1); fruitOn(g); }
+      else {
+        const lean = (cv: HTMLCanvasElement, a: number, sx = 0) => { g.save(); g.translate(W / 2, gy + 5); g.rotate(a); g.transform(1, 0, sx, 1, 0, 0); g.drawImage(cv, -W / 2, -(gy + 5), W, H); g.restore(); };
+        const base = gust * .008 + Math.sin(t * 1.3) * .003;
+        lean(wood(key, limbsOn), base * .6);
+        crown.forEach((c, i) => lean(c(key, (q) => leavesOn(q, i)), base + Math.sin(t * (1.1 + i * .23) + i * 1.7) * .0045, -gust * .006 * (i + 1)));
+        lean(ripe(key, fruitOn), base + Math.sin(t * 1.5) * .003);
       }
       for (const b of grass) { const a = Math.sin(t * 1.8 + b.w + b.x * .03) * 2 + gust * 1.6; g.strokeStyle = b.c < .5 ? (dark ? '#4B7A44' : '#8FC262') : (dark ? '#2E5A33' : '#5F9A45'); g.lineWidth = 1.1; g.beginPath(); g.moveTo(b.x, b.y); g.quadraticCurveTo(b.x, b.y - b.h * .6, b.x + a, b.y - b.h); g.stroke(); }
       const fly = smooth(.6, .8, p); if (fly) { g.globalAlpha = fly; for (const b of birds) { b.x += b.v * dt; if (b.x > W + 16) b.x = -16; bird(g, b.x, b.y + Math.sin(t + b.f) * 4, b.s, Math.sin(t * 8 + b.f), '#4A3A32'); } g.globalAlpha = 1; }
@@ -82,6 +94,7 @@ export const lotusPainter: MakePainter = (W, H, scale) => {
   for (const [ring, n] of [[0, 4], [1, 6], [2, 6]] as const) for (let i = 0; i < n; i++) set.push({ ring, a: ((i + .5) / n) * 2 - 1, back: false });
   const pads = [[60, 34, 40, 11], [306, 30, 46, 12], [118, 70, 34, 9], [252, 76, 42, 11], [20, 84, 38, 10], [338, 88, 30, 8]];
   const rings: { x: number; y: number; k: number }[] = []; let next = 1; const motes = Array.from({ length: 26 }, () => ({ x: r() * W, y: r() * wy, s: .8 + r() * 1.6, v: 3 + r() * 6, w: r() * TAU }));
+  const FS = Math.min(scale, 2.5), whole = keep(W, H, FS);
   const flower = (g: CanvasRenderingContext2D, p: number, t: number, front: boolean) => {
     for (const s of set) {
       if (s.back === front) continue;
@@ -91,6 +104,7 @@ export const lotusPainter: MakePainter = (W, H, scale) => {
       g.save(); g.translate(cx + s.a * open * [4, 9, 14][s.ring], s.back ? -4 : 2); g.rotate(ang * (s.back ? 1 : 1.05)); g.drawImage(imgs[s.ring], -w / 2, -len, w, len * 1.02); g.restore();
     }
   };
+  const heart = (g: CanvasRenderingContext2D, p: number) => { const h = smooth(.5, .95, p); if (h > 0) { const y = -34; const q = g.createRadialGradient(cx, y, 0, cx, y, 58); q.addColorStop(0, `rgba(255,226,130,${.75 * h})`); q.addColorStop(1, 'rgba(255,226,130,0)'); g.fillStyle = q; g.fillRect(cx - 58, y - 58, 116, 116); for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU, l = 15 + (i % 3) * 2; g.strokeStyle = '#F3B63A'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(cx + Math.cos(a) * 7, y + Math.sin(a) * 3); g.lineTo(cx + Math.cos(a) * l * h, y + Math.sin(a) * l * .5 * h - 5 * h); g.stroke(); } g.fillStyle = '#C9A23A'; g.beginPath(); g.ellipse(cx, y, 11 * h, 5.4 * h, 0, 0, TAU); g.fill(); g.fillStyle = '#EAD27A'; for (let i = 0; i < 7; i++) { const a = (i / 6) * TAU; g.beginPath(); g.arc(cx + (i < 6 ? Math.cos(a) * 6 * h : 0), y + (i < 6 ? Math.sin(a) * 2.8 * h : 0), 1.2 * h, 0, TAU); g.fill(); } } };
   return {
     touch(kind, x, y) { if (kind !== 'up' && y > wy - 8) rings.push({ x, y, k: 0 }); if (rings.length > 14) rings.shift(); },
     paint(g, { t, dt, p, dark }) {
@@ -101,17 +115,18 @@ export const lotusPainter: MakePainter = (W, H, scale) => {
       g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const x = i < 13 ? i * 6 - 4 : W - (i - 13) * 6 + 4, h = 34 + ((i * 37) % 40), a = Math.sin(t * .8 + i) * 3; g.strokeStyle = dark ? 'rgba(46,30,56,.85)' : 'rgba(140,110,86,.55)'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(x, wy + 2); g.quadraticCurveTo(x, wy - h * .6, x + a, wy - h); g.stroke(); if (i % 3 === 0) { g.lineWidth = 4; g.beginPath(); g.moveTo(x + a * .8, wy - h + 2); g.lineTo(x + a, wy - h - 9); g.stroke(); } }
       // pond
       g.fillStyle = dark ? vertical(g, wy, H, '#8A5468', '#2A2A48') : vertical(g, wy, H, '#F6D9C0', '#7FB6AE', '#3E8580'); g.fillRect(0, wy, W, H - wy);
+      // the whole flower is one picture, painted again only while it opens; it then breathes by stretching a little
+      const bloom = whole(p.toFixed(4), (q) => { q.translate(0, wy + 2); flower(q, p, 0, false); heart(q, p); flower(q, p, 0, true); }), br = 1 + Math.sin(t * .9) * .009;
+      const show = (q: CanvasRenderingContext2D) => { q.translate(cx, wy + 4); q.scale(br, 2 - br); q.drawImage(bloom, -cx, -(wy + 4), W, H); };
       // mirror image, broken by the ripple of the water
-      g.save(); g.beginPath(); g.rect(0, wy, W, H); g.clip(); g.globalAlpha = .34; for (let i = 0; i < 18; i++) { const y = wy + i * 6; g.save(); g.beginPath(); g.rect(0, y, W, 6.4); g.clip(); g.translate(Math.sin(t * 1.5 + i * .8) * (1 + i * .28), wy * 2 + 12); g.scale(1, -1); g.translate(0, wy + 3); flower(g, p, t, false); flower(g, p, t, true); g.restore(); } g.restore();
+      g.save(); g.globalAlpha = .55; for (let i = 0; i < 18; i++) { const y = wy + i * 6, top = 2 * wy + 10 - (y + 6.2); if (top < 0) break; g.save(); g.beginPath(); g.rect(0, y, W, 6.2); g.clip(); g.translate(Math.sin(t * 1.5 + i * .8) * (1 + i * .28), wy * 2 + 10); g.scale(1, -1); g.drawImage(bloom, 0, 0, W, H); g.restore(); } g.restore();
       next -= dt; if (next < 0) { rings.push({ x: 40 + r() * (W - 80), y: wy + 26 + r() * (H - wy - 34), k: 0 }); next = 2.2 + r() * 2.4; }
       for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.k += dt * .42; if (q.k > 1) { rings.splice(i, 1); continue; } for (const o of [0, .22]) { const k = q.k - o; if (k <= 0) continue; g.strokeStyle = `rgba(255,255,255,${.55 * (1 - k)})`; g.lineWidth = 1.3; g.beginPath(); g.ellipse(q.x, q.y, 6 + k * 56, (6 + k * 56) * .26, 0, 0, TAU); g.stroke(); } }
       // lily pads
       for (const [x, dy, a, b] of pads) { const y = wy + dy + Math.sin(t * .9 + x) * .8; g.fillStyle = 'rgba(16,60,56,.28)'; g.beginPath(); g.ellipse(x + 2, y + 3, a, b, 0, 0, TAU); g.fill(); g.fillStyle = vertical(g, y - b, y + b, dark ? '#4E8A5A' : '#86BE72', dark ? '#24563A' : '#3E8A4E'); g.beginPath(); g.ellipse(x, y, a, b, 0, .22, TAU - .12); g.lineTo(x, y); g.fill(); g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = .8; for (let i = 0; i < 9; i++) { const q = .4 + i * .66; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(q) * a * .9, y + Math.sin(q) * b * .9); g.stroke(); } }
       // under-leaf, flower, heart
       g.fillStyle = 'rgba(16,60,56,.3)'; g.beginPath(); g.ellipse(cx, wy + 5, 40 + 44 * p, 8, 0, 0, TAU); g.fill();
-      g.save(); g.translate(0, wy + 2 + Math.sin(t * .9) * 1.2); flower(g, p, t, false);
-      const h = smooth(.5, .95, p); if (h > 0) { const y = -34; const q = g.createRadialGradient(cx, y, 0, cx, y, 58); q.addColorStop(0, `rgba(255,226,130,${.75 * h})`); q.addColorStop(1, 'rgba(255,226,130,0)'); g.fillStyle = q; g.fillRect(cx - 58, y - 58, 116, 116); for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU, l = 15 + (i % 3) * 2; g.strokeStyle = '#F3B63A'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(cx + Math.cos(a) * 7, y + Math.sin(a) * 3); g.lineTo(cx + Math.cos(a) * l * h, y + Math.sin(a) * l * .5 * h - 5 * h); g.stroke(); } g.fillStyle = '#C9A23A'; g.beginPath(); g.ellipse(cx, y, 11 * h, 5.4 * h, 0, 0, TAU); g.fill(); g.fillStyle = '#EAD27A'; for (let i = 0; i < 7; i++) { const a = (i / 6) * TAU; g.beginPath(); g.arc(cx + (i < 6 ? Math.cos(a) * 6 * h : 0), y + (i < 6 ? Math.sin(a) * 2.8 * h : 0), 1.2 * h, 0, TAU); g.fill(); } }
-      flower(g, p, t, true); g.restore();
+      g.save(); g.translate(0, Math.sin(t * .9) * 1.2); show(g); g.restore();
       for (const m of motes) { m.y -= m.v * dt; m.x += Math.sin(t * .7 + m.w) * .12; if (m.y < -4) { m.y = wy; m.x = r() * W; } g.fillStyle = `rgba(255,236,176,${(.25 + .5 * p) * (.5 + .5 * Math.sin(t * 2 + m.w))})`; g.beginPath(); g.arc(m.x, m.y, m.s, 0, TAU); g.fill(); }
       void mix;
     },

@@ -85,12 +85,12 @@ function poster(i: Info): Art {
     return {
       back: bleed(P.bg), mid: rows.map((m, k) => box(0, top + k * rh, W, rh - 6, dark) + box(0, top + k * rh, W * Math.min(1, m.pct / 100), rh - 6, k % 2 ? P.bg2 : P.paper)).join(''),
       front: `${txt('My challenges', 40, 92, 74, { fill: I, max: 550 })}${txt(who(i), 42, 136, 36, M(I, { max: 540 }))}
-        ${rows.map((m, k) => { const y = top + k * rh + rh / 2 + 14; return txt(clip(m.title, 24), 42, y, Math.min(54, rh * .46), { fill: m.pct > 68 ? P.ink : I === P.ink ? P.ink : m.pct < 12 ? I : P.ink, max: 380 }) + txt(`${Math.floor(m.pct)}%`, 588, y + 6, Math.min(78, rh * .62), { fill: m.pct > 90 ? P.ink : I, anchor: 'end' }); }).join('')}
+        ${rows.map((m, k) => { const y = top + k * rh + rh / 2 + 14, t = (f: string) => txt(clip(m.title, 24), 42, y, Math.min(54, rh * .46), { fill: f, max: 380 }) + txt(`${Math.floor(m.pct)}%`, 588, y + 6, Math.min(78, rh * .62), { fill: f, anchor: 'end' }); return `<clipPath id="r${k}${i.u}">${box(-30, top + k * rh, 30 + W * Math.min(1, m.pct / 100), rh, '#fff')}</clipPath>${t(I)}<g clip-path="url(#r${k}${i.u})">${t(P.ink)}</g>`; }).join('')}
         ${txt(QUOTES[i.quote], 42, 782, 34, M(I, { max: 540 }))}${brand(42, 840, I)}`,
       foil: rows.map((m, k) => box(0, top + k * rh, W * Math.min(1, m.pct / 100), rh - 6, '#fff')).join(''),
     };
   }
-  const v = num(c.value), top = 158, bot = 652, size = 556 / widthOf(v, 1), sy = (bot - top) / (.655 * size), d = outline(v, 37, bot, size, HEAVY, sy), y = lerp(bot, top, p), empty = blend(P.bg, P.ink, .2);
+  const v = num(c.value).replace(/,/g, ''), top = 158, bot = 652, size = 556 / widthOf(v, 1), sy = (bot - top) / (.655 * size), d = outline(v, 37, bot, size, HEAVY, sy), y = lerp(bot, top, p), empty = blend(P.bg, P.ink, .2);
   return {
     back: `${bleed(P.bg)}<defs><clipPath id="up${i.u}"><rect x="-30" y="${y}" width="${W + 60}" height="${H}"/></clipPath></defs>`,
     mid: `<path d="${d}" fill="${empty}"/><g clip-path="url(#up${i.u})"><path d="${d}" fill="${P.ink}" transform="translate(5 5)" opacity=".28"/><path d="${d}" fill="${P.paper}"/></g>
@@ -130,6 +130,13 @@ function garland(i: Info): Art {
   };
 }
 
+/** A title on two lines when one would have to be very small. */
+const two = (t: string, max: number, size: number) => {
+  const w = t.split(' '); if (widthOf(t, size) <= max * 1.15 || w.length < 2) return [t];
+  let best = 1, d = 1e9; for (let k = 1; k < w.length; k++) { const q = Math.abs(w.slice(0, k).join(' ').length - w.slice(k).join(' ').length); if (q < d) { d = q; best = k; } }
+  return [w.slice(0, best).join(' '), w.slice(best).join(' ')];
+};
+
 /** Track: the lanes of a stadium. Each lane is one measure (or one challenge). */
 function track(i: Info): Art {
   const { c } = i, P = paletteOf(c), lw = c.multi && c.multi.length > 3 ? 46 : 54, R0 = 306, cy = 322, end = H + 6;
@@ -145,7 +152,7 @@ function track(i: Info): Art {
       ${Array.from({ length: lanes.length + 1 }, (_, k) => `<path d="${path(R0 - lw * k)}" fill="none" stroke="#fff" stroke-width="3.4" stroke-opacity=".92"/>`).join('')}`,
     front: `${lanes.map((l, k) => { const x = 315 - bands[k].r, long = bands[k].L * bands[k].f > 330 || bands[k].f > .24; return `<g transform="rotate(-90 ${x} 858)">${txt(l.k, x, 858 + 12, 33, { fill: long ? on(cols[k]) : off, max: 270 })}</g><g transform="rotate(90 ${315 + bands[k].r} ${cy + 12})">${txt(`${Math.floor(l.v)}%`, 315 + bands[k].r, cy + 24, 34, { fill: bands[k].f > .82 ? on(cols[k]) : off })}</g>`; }).join('')}
       ${c.multi ? `${txt('My challenges', 315, 300, 48, { fill: sub, anchor: 'middle', max: room * .86 })}${txt(`${Math.floor(c.pct)}%`, 315, 440, Math.min(170, room / 1.3), { fill: P.paper, anchor: 'middle' })}${txt('done on average', 315, 486, 36, M(P.paper, { anchor: 'middle', max: room }))}`
-        : `${txt(clip(c.title, 26), 315, 268, 44, { fill: sub, anchor: 'middle', max: room * .82 })}${txt(v, 315, 430, size, { fill: P.paper, anchor: 'middle' })}${txt(unitLine(c), 315, 476, 36, M(P.paper, { anchor: 'middle', max: room }))}${txt(dayLine(c), 315, 520, 36, M(sub, { anchor: 'middle', max: room }))}${c.streak ? txt(streakLine(c), 315, 560, 36, M(sub, { anchor: 'middle', max: room })) : ''}`}
+        : `${two(clip(c.title, 30), room * .82, 44).map((l, k, a) => txt(l, 315, 268 - (a.length - 1 - k) * 40, 44, { fill: sub, anchor: 'middle', max: room * (a.length > 1 && !k ? .7 : .82) })).join('')}${txt(v, 315, 430, size, { fill: P.paper, anchor: 'middle' })}${txt(unitLine(c), 315, 476, 36, M(P.paper, { anchor: 'middle', max: room }))}${txt(dayLine(c), 315, 520, 36, M(sub, { anchor: 'middle', max: room }))}${c.streak ? txt(streakLine(c), 315, 560, 36, M(sub, { anchor: 'middle', max: room })) : ''}`}
       ${txt(i.name, 315, 736, 50, { fill: P.paper, anchor: 'middle', max: room })}${brand(315, 800, P.paper, 'middle', Math.min(25, room / 11))}`,
     foil: bands.map((b) => (b.f > .004 ? `<path d="${path(b.r)}" fill="none" stroke="#fff" stroke-width="${lw - 12}" stroke-dasharray="${b.L * b.f} ${b.L}"/>` : '')).join(''),
   };

@@ -6,10 +6,31 @@ import { useStore } from '../lib/store';
 import { useSession } from '../lib/session';
 import { addDays, parse, today } from '../lib/dates';
 import { progress, status } from '../lib/progress';
-import { Columns, Num } from './viz';
+import { Num, useInView } from './viz';
 import { isOwner, samplesOn, setSamples } from './samples';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** The last 12 months, one row a month and one mark a day; the more you did, the deeper the colour. Touch a day to read it. */
+function YearWall({ months, active }: { months: { y: number; m: number }[]; active: Map<string, number> }) {
+  const [ref, seen] = useInView<HTMLDivElement>();
+  const [sel, setSel] = useState<string | null>(null);
+  const S = 10, L = 30, W = L + 31 * S, H = months.length * 13, t = today(), iso = (yy: number, m: number, d: number) => `${yy}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const lv = ['', '', '', '', '']; let pick: [number, number] | null = null;
+  months.forEach(({ y, m }, r) => { const n = new Date(y, m + 1, 0).getDate(); for (let d = 1; d <= n; d++) { const k = iso(y, m, d); if (k > t) continue; const v = Math.min(4, active.get(k) ?? 0), x = L + (d - .5) * S, yy = r * 13 + 6.5, q = v ? 4.3 : 1.5; lv[v] += `M${x - q} ${yy}a${q} ${q} 0 1 0 ${q * 2} 0a${q} ${q} 0 1 0 ${-q * 2} 0`; if (k === sel) pick = [x, yy]; } });
+  const at = (e: React.PointerEvent) => { const b = e.currentTarget.getBoundingClientRect(), d = Math.floor((((e.clientX - b.left) / b.width) * W - L) / S) + 1, r = Math.floor((((e.clientY - b.top) / b.height) * H) / 13), mo = months[r]; if (!mo || d < 1 || d > new Date(mo.y, mo.m + 1, 0).getDate()) return; const k = iso(mo.y, mo.m, d); setSel(k > t ? null : k); };
+  const n = sel ? active.get(sel) ?? 0 : 0;
+  return (
+    <div ref={ref} className={`v-wall${seen ? ' in' : ''}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${active.size} active days in the last 12 months`} onPointerDown={at} onPointerMove={(e) => { if (e.pointerType === 'mouse' || e.pressure > 0) at(e); }}>
+        {months.map(({ m }, r) => <text key={r} x="0" y={r * 13 + 10}>{MON[m]}</text>)}
+        <g className="ds">{lv.map((d, i) => (d ? <path key={i} d={d} className={`l${i}`} /> : null))}</g>
+        {pick ? <circle cx={pick[0]} cy={pick[1]} r="6.4" className="sel" /> : null}
+      </svg>
+      <p>{sel ? `${parse(sel).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}: ${n ? `${n} ${n === 1 ? 'thing' : 'things'} done` : 'a rest day'}` : 'Deeper colour means you did more that day'}</p>
+    </div>
+  );
+}
 
 /** The member's own year at a glance (the app keeps one year of data). */
 export function MeDashboard() {
@@ -27,12 +48,13 @@ export function MeDashboard() {
     const goodDays = mine.filter((c) => c.category === 'habit').reduce((s, c) => s + ps.get(c.id)!.metDays.length, 0);
     const acts = allActivities.filter((a) => a.date >= from && !a.removed_at);
     const km = acts.reduce((s, a) => s + a.km, 0);
-    // Active days per month, last 12 months (an activity, or a habit day that counted).
-    const active = new Set<string>([...acts.map((a) => a.date), ...mine.flatMap((c) => ps.get(c.id)!.metDays)]);
+    // How many things went well on each day (an activity, or a habit day that counted).
+    const active = new Map<string, number>(); [...acts.map((a) => a.date), ...mine.flatMap((c) => ps.get(c.id)!.metDays)].forEach((d) => active.set(d, (active.get(d) ?? 0) + 1));
     const now = new Date();
-    const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
-    const perMonth = months.map(({ y: yy, m }) => [...active].filter((d) => { const x = parse(d); return x.getFullYear() === yy && x.getMonth() === m; }).length);
-    return { mine, ps, finished, goodDays, km, activeDays: active.size, months, perMonth };
+    // From the first active month (at least the last three), so a new member doesn't see a wall of empty rows.
+    const first = [...active.keys()].sort()[0] ?? today(), f = parse(first), show = Math.max(3, Math.min(12, (now.getFullYear() - f.getFullYear()) * 12 + now.getMonth() - f.getMonth() + 1));
+    const months = Array.from({ length: show }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - show + 1 + i, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
+    return { mine, ps, finished, goodDays, km, activeDays: active.size, active, months };
   }, [challenges, allActivities, logs, from]);
 
   const [sampleOn, setSampleOn] = useState(samplesOn());
@@ -49,16 +71,6 @@ export function MeDashboard() {
         {isAdmin ? <button className="v-chip" style={{ marginLeft: 'auto', border: 0 }} onClick={() => nav('/admin')}><Icon name="grid" />Admin</button> : null}
       </div>
 
-      <section className="v-rise" style={{ animationDelay: '.05s' }}>
-        <div className="v-sec-h"><h2>Your year</h2><span>Last 12 months</span></div>
-        <div className="v-bento">
-          <div className="v-tile tone t-coral"><span className="ic"><Icon name="trophy" /></span><span className="k">Challenges</span><span className="big"><Num value={y.mine.length} /></span><span className="s">{y.finished} finished the goal</span></div>
-          <div className="v-tile tone t-mint"><span className="ic"><Icon name="check" /></span><span className="k">Active days</span><span className="big"><Num value={y.activeDays} /></span><span className="s">days you showed up</span></div>
-          <div className="v-tile tone t-lime"><span className="ic"><Icon name="walk" /></span><span className="k">Distance</span><span className="big"><Num value={y.km} decimals={0} /><small>km</small></span><span className="s">walked, run and ridden</span></div>
-          <div className="v-tile tone t-lavender"><span className="ic"><Icon name="sparkle" /></span><span className="k">Good habit days</span><span className="big"><Num value={y.goodDays} /></span><span className="s">goal met</span></div>
-        </div>
-      </section>
-
       {y.activeDays === 0 ? (
         <div className="v-soon small v-rise">
           <span className="k">Your story starts here</span>
@@ -67,12 +79,15 @@ export function MeDashboard() {
           <p className="q">“The best time to start was yesterday. The next best time is today.”</p>
         </div>
       ) : (
-      <div className="v-panel v-rise" style={{ animationDelay: '.1s' }}>
-        <h3>Active days each month</h3>
-        <p className="sub">Every bar is a month you kept going</p>
-        <Columns height={130} color="var(--sun)" highlight={11}
-          rows={y.months.map(({ m }, i) => ({ label: MON[m].slice(0, 1), value: y.perMonth[i], title: `${MON[m]}: ${y.perMonth[i]} active days` }))} />
-      </div>
+        <section className="v-panel v-yr v-rise" style={{ animationDelay: '.05s' }}>
+          <p className="top"><b><Num value={y.activeDays} /></b><span>{y.activeDays === 1 ? 'day' : 'days'} you showed up<br />in the last 12 months</span></p>
+          <YearWall months={y.months} active={y.active} />
+          <dl>
+            <div><dt>{y.mine.length === 1 ? 'Challenge' : 'Challenges'}</dt><dd><Num value={y.mine.length} /></dd><dd className="s">{y.finished ? `${y.finished} finished` : 'in progress'}</dd></div>
+            <div><dt>Distance</dt><dd><Num value={Math.round(y.km)} /> km</dd><dd className="s">walk, run, ride</dd></div>
+            <div><dt>Good habit days</dt><dd><Num value={y.goodDays} /></dd><dd className="s">goal met</dd></div>
+          </dl>
+        </section>
       )}
 
       <button className="v-switch" onClick={() => nav('/results')}>

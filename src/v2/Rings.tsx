@@ -63,7 +63,7 @@ export function TodayRings({ items }: { items: Challenge[] }) {
                 <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--tb)" strokeWidth={stroke} />
                 <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--tc)" strokeWidth={stroke} strokeLinecap="round"
                   strokeDasharray={L} strokeDashoffset={seen ? L * (1 - Math.max(pcts[i], .5) / 100) : L} transform={`rotate(-90 ${size / 2} ${size / 2})`}
-                  style={{ transition: `stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1) ${i * .12}s`, opacity: pcts[i] ? 1 : 0 }} />
+                  style={{ transition: `stroke-dashoffset 1.6s var(--spring) ${i * .12}s`, opacity: pcts[i] ? 1 : 0 }} />
               </g>
             );
           })}
@@ -129,10 +129,10 @@ function DualRing({ total, today: td }: { total: number; today: number }) {
       <svg viewBox={`0 0 ${S} ${S}`} aria-hidden="true">
         <circle cx={S / 2} cy={S / 2} r={r1} fill="none" stroke="var(--tw)" strokeWidth={w1} />
         <circle cx={S / 2} cy={S / 2} r={r1} fill="none" stroke="var(--tc)" strokeWidth={w1} strokeLinecap="round" strokeDasharray={L1}
-          strokeDashoffset={seen ? L1 * (1 - Math.max(.5, total) / 100) : L1} transform={`rotate(-90 ${S / 2} ${S / 2})`} style={{ transition: 'stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)', opacity: total ? 1 : 0 }} />
+          strokeDashoffset={seen ? L1 * (1 - Math.max(.5, total) / 100) : L1} transform={`rotate(-90 ${S / 2} ${S / 2})`} style={{ transition: 'stroke-dashoffset 1.6s var(--spring)', opacity: total ? 1 : 0 }} />
         <circle cx={S / 2} cy={S / 2} r={r2} fill="none" stroke="var(--tw)" strokeWidth={w2} />
         <circle cx={S / 2} cy={S / 2} r={r2} fill="none" stroke="var(--ok)" strokeWidth={w2} strokeLinecap="round" strokeDasharray={L2}
-          strokeDashoffset={seen ? L2 * (1 - Math.max(.5, td) / 100) : L2} transform={`rotate(-90 ${S / 2} ${S / 2})`} style={{ transition: 'stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1) .15s', opacity: td ? 1 : 0 }} />
+          strokeDashoffset={seen ? L2 * (1 - Math.max(.5, td) / 100) : L2} transform={`rotate(-90 ${S / 2} ${S / 2})`} style={{ transition: 'stroke-dashoffset 1.6s var(--spring) .15s', opacity: td ? 1 : 0 }} />
       </svg>
       <div className="c"><b><Num value={Math.floor(total)} />%</b></div>
     </div>

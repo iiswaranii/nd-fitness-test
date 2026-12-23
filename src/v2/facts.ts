@@ -78,7 +78,8 @@ export function journey(home: Place, km: number): Journey | null {
   return { from: home[0], reached, next: nx ? { name: nx.name, left: Math.max(1, Math.round(nx.km - km)) } : null };
 }
 
-export type Fact = { icon: string; title: string; text: string };
+/** `n` is how many of the pictured thing to draw; `sign` is what the road stone says. */
+export type Fact = { icon: string; title: string; text: string; n?: number; sign?: [string, number] };
 
 const plural = (n: number, one: string, many = one + 's') => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
 
@@ -93,22 +94,22 @@ export function factsFor(c: Challenge, p: Progress | null, logs: HabitLog[], hom
   const km = c.category === 'activity' ? p.km : h?.key === 'steps' ? total / 1300 : h?.key === 'walk-after-meal' ? (total / 60) * 4.5 : 0;
   if (km >= 1) {
     const j = home ? journey(home, km) : null;
-    if (j?.reached) out.push({ icon: 'pin', title: `${j.from} → ${j.reached.name}`, text: `Your ${Math.round(km)} km would take you from ${j.from} to ${j.reached.name} (about ${j.reached.km} km by road).${j.next ? ` ${j.next.left} km more and you’d reach ${j.next.name}!` : ''}` });
-    else if (j?.next) out.push({ icon: 'pin', title: `On the road to ${j.next.name}`, text: `${Math.round(km)} km done from ${j.from}. Just ${j.next.left} km more and you’d reach ${j.next.name}.` });
+    if (j?.reached) out.push({ icon: 'pin', title: `${j.from} to ${j.reached.name}`, sign: j.next ? [j.next.name, j.next.left] : [j.reached.name, 0], text: `Your ${Math.round(km)} km would take you from ${j.from} to ${j.reached.name} (about ${j.reached.km} km by road).${j.next ? ` ${j.next.left} km more and you’d reach ${j.next.name}!` : ''}` });
+    else if (j?.next) out.push({ icon: 'pin', title: `On the road to ${j.next.name}`, sign: [j.next.name, j.next.left], text: `${Math.round(km)} km done from ${j.from}. Just ${j.next.left} km more and you’d reach ${j.next.name}.` });
     const kcal = Math.round(km * (c.sport === 'ride' ? 25 : 60));
-    out.push({ icon: 'sparkle', title: `About ${kcal.toLocaleString('en-IN')} kcal`, text: `Roughly the energy in ${plural(Math.max(1, Math.round(kcal / 260)), 'samosa')}. (A rough guide; it depends on your weight and pace.)` });
-    if (km >= 5) out.push({ icon: 'walk', title: `${plural(Math.round(km / 0.4), 'lap')} of a running track`, text: `A standard track is 400 m. You’ve gone round it ${Math.round(km / 0.4).toLocaleString('en-IN')} times!` });
-    if (km >= 42.2) out.push({ icon: 'trophy', title: `${(km / 42.195).toFixed(1)} marathons`, text: 'A marathon is 42.2 km. You’ve covered that and more, one day at a time.' });
+    out.push({ icon: 'sparkle', n: Math.max(1, Math.round(kcal / 260)), title: `About ${kcal.toLocaleString('en-IN')} kcal`, text: `Roughly the energy in ${plural(Math.max(1, Math.round(kcal / 260)), 'samosa')}. (A rough guide; it depends on your weight and pace.)` });
+    if (km >= 5) out.push({ icon: 'walk', title: `${plural(Math.round(km / 0.4), 'lap')} of a running track`, n: Math.round(km / 0.4), text: `A standard track is 400 m. You’ve gone round it ${Math.round(km / 0.4).toLocaleString('en-IN')} times!` });
+    if (km >= 42.2) out.push({ icon: 'trophy', title: `${(km / 42.195).toFixed(1)} marathons`, n: Math.floor(km / 42.195), text: 'A marathon is 42.2 km. You’ve covered that and more, one day at a time.' });
   }
   if (h?.key === 'water' && total > 0) {
     const L = total / 1000;
-    out.push({ icon: 'drop', title: `${L.toFixed(L < 10 ? 1 : 0)} litres`, text: L >= 15 ? `That’s ${(L / 15).toFixed(1)} buckets of water (15 L each).` : `That’s ${Math.round(L)} big one-litre bottles. Keep sipping!` });
+    out.push({ icon: 'drop', title: `${L.toFixed(L < 10 ? 1 : 0)} litres`, n: Math.max(1, Math.round(L / 15)), text: L >= 15 ? `That’s ${(L / 15).toFixed(1)} buckets of water (15 L each).` : `That’s ${Math.round(L)} big one-litre bottles. Keep sipping!` });
   }
   if (h?.key === 'sleep-hours' && total > 0) out.push({ icon: 'moon', title: `${Math.round(total)} hours of sleep`, text: `That’s ${(total / 24).toFixed(1)} full days of rest and repair.` });
   if (h?.kind === 'amount' && h.unit === 'min' && total >= 30) out.push({ icon: 'clock', title: `${(total / 60).toFixed(1)} hours`, text: `${Math.round(total)} minutes of ${h.name.toLowerCase()} so far. Small daily minutes become big results.` });
   if (c.category === 'habit' && p.metDays.length) {
     const d = p.metDays.length;
-    out.push({ icon: 'check', title: plural(d, 'good day'), text: d >= 21 ? 'Three weeks strong. This is becoming part of who you are.' : d >= 7 ? 'A full week and more. Keep the chain going!' : 'Every day you show up makes the next one easier.' });
+    out.push({ icon: 'check', n: d, title: plural(d, 'good day'), text: d >= 21 ? 'Three weeks strong. This is becoming part of who you are.' : d >= 7 ? 'A full week and more. Keep the chain going!' : 'Every day you show up makes the next one easier.' });
   }
   return out;
 }
