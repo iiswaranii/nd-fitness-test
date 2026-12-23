@@ -29,18 +29,20 @@ export type CardData = {
   today?: number; // today's ring, 0–100
   streak?: number;
   done: boolean;
-  /** The member's card photo (one per member, replaced when they pick a new one). */
+  /** A photo, on some older posts. Cards no longer show photos. */
   photo?: string;
-  /** How the card is laid out (classic, bold, ring, stack, minimal); classic when missing. */
+  /** Which design (see cards/designs); older posts have classic, bold, ring, stack or minimal. */
   layout?: CardLayout;
-  /** Colour theme (see THEMES in ShareCard); the challenge's own colour when missing or 'auto'. */
+  /** Colours (see PALETTES in cards/kit); the challenge's own when missing or 'auto'. */
   theme?: string;
-  /** Background design (see PATTERNS in ShareCard); chosen by the activity when missing or 'auto'. */
-  pattern?: string;
+  /** The challenge's picture, for the Landscape design. */
+  scene?: string;
+  /** One character per day: 0 (nothing) to 9 (the full goal), '-' for days still to come. */
+  log?: string;
   /** A card for several challenges at once. */
   multi?: { title: string; tone: Tone; icon: string; pct: number; value: number; target: number; unit: string }[];
 };
-export type CardLayout = 'classic' | 'bold' | 'ring' | 'stack' | 'minimal';
+export type CardLayout = 'scene' | 'phulkari' | 'poster' | 'garland' | 'track' | 'bib' | 'trail' | 'stamp' | 'classic' | 'bold' | 'ring' | 'stack' | 'minimal';
 export type Post = {
   id: string; user_id: string; name: string; city: string | null; challenge_id: string | null; day: string;
   kind: 'progress' | 'finished' | 'announcement'; quote: number; card: CardData; created_at: string; cheers: number; cheered: boolean; mine: boolean;
@@ -53,9 +55,6 @@ const LOCAL = 'ndf-feed-v1';
 const local = (): Post[] => { try { return JSON.parse(localStorage.getItem(LOCAL) || '[]'); } catch { return []; } };
 const saveLocal = (p: Post[]) => { try { localStorage.setItem(LOCAL, JSON.stringify(p.slice(0, 200))); } catch { /* ignore */ } };
 const sixMonths = () => Date.now() - 180 * 864e5;
-
-/** Example photos (made-up pictures) on some sample posts, to show how a card looks with a photo. */
-const PHOTOS: Record<number, string> = { 1: 'sunrise-walk.jpg', 3: 'lake-ride.jpg', 6: 'morning-water.jpg' };
 
 /** Made-up posts so the feed has life while trying the sample challenges. */
 function samplePosts(): Post[] {
@@ -74,8 +73,7 @@ function samplePosts(): Post[] {
   return cards.map(([title, tone, icon, day, days, value, target, unit, done], i) => ({
     id: `sample-post-${i}`, user_id: `sample-u${i}`, name: names[i], city: cities[i], challenge_id: null, day: today(),
     kind: done ? 'finished' : 'progress', quote: (i * 3) % QUOTES.length,
-    card: { title, tone, icon, day, days, value, target, unit, pct: Math.min(100, (value / target) * 100), today: done ? 100 : [100, 80, 100, 0, 100, 100, 60, 45][i], streak: [5, 0, 9, 0, 6, 21, 3, 0][i], done,
-      ...(PHOTOS[i] ? { photo: `${import.meta.env.BASE_URL}samples/${PHOTOS[i]}` } : {}) },
+    card: { title, tone, icon, day, days, value, target, unit, pct: Math.min(100, (value / target) * 100), today: done ? 100 : [100, 80, 100, 0, 100, 100, 60, 45][i], streak: [5, 0, 9, 0, 6, 21, 3, 0][i], done, layout: (['scene', 'phulkari', 'poster', 'track', 'bib', 'trail', 'stamp', 'scene'] as const)[i] },
     created_at: new Date(Date.now() - (i * 2 + 1) * 3600e3).toISOString(), cheers: [24, 18, 41, 63, 9, 88, 12, 7][i], cheered: false, mine: false,
   } as Post)).concat([
     { id: 'sample-ann-0', user_id: 'sample-admin', name: 'Admin', city: null, challenge_id: null, day: today(), kind: 'announcement', quote: 0, card: null as unknown as CardData,

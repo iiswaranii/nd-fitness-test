@@ -398,7 +398,6 @@ details.v-settings > .stack { margin-top: 16px; }
   background-image: radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 2px), radial-gradient(circle at 70% 60%, #fff 0 1px, transparent 2px), radial-gradient(circle at 40% 80%, #fff 0 1.2px, transparent 2px), radial-gradient(circle at 85% 20%, #fff 0 1px, transparent 2px);
   background-size: 70px 70px, 90px 90px, 110px 110px, 60px 60px; background-position: var(--mx) var(--my), calc(100% - var(--mx)) var(--my), var(--my) var(--mx), var(--mx) calc(100% - var(--my));
   -webkit-mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0, transparent 70%); mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0, transparent 70%); animation: v-twinkle 2.4s ease-in-out infinite alternate; }
-@keyframes v-twinkle { from { opacity: .35; } to { opacity: .75; } }
 .v-card3d .shine { position: absolute; inset: -20%; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.35) 48%, rgba(255,215,140,.25) 52%, transparent 65%);
   transform: translateX(calc((var(--mx) - 50%) * 1.4)); mix-blend-mode: overlay; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
 .v-card3d .in { position: relative; height: 100%; display: flex; flex-direction: column; padding: 22px; transform: translateZ(30px); }
@@ -467,62 +466,7 @@ details.v-settings > .stack { margin-top: 16px; }
 .v-grid-c.km b { font: 800 12.5px var(--font-d); }
 .v-grid-c.km.yes { background: var(--tc); color: #fff; }
 
-/* Trading card */
-.v-tcg-wrap { perspective: 1100px; display: grid; justify-items: center; gap: 10px; }
-.v-tcg { position: relative; width: 100%; max-width: 360px; aspect-ratio: 63 / 88; border-radius: 18px; padding: 11px; touch-action: none; user-select: none; -webkit-user-select: none;
-  background: linear-gradient(135deg, #FFF1A8, #F4CE4A 35%, #E0A92A 70%, #FFE58A); transform: rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d;
-  transition: transform .5s cubic-bezier(.2,.8,.2,1), box-shadow .5s; box-shadow: 0 2px 0 #C58F1A inset, 0 26px 50px -22px rgba(60,30,0,.55); will-change: transform; }
-.v-tcg.on { transition: transform .08s linear; box-shadow: 0 2px 0 #C58F1A inset, calc(var(--ry) * -1.2px) calc(26px + var(--rx) * 1px) 60px -20px rgba(60,30,0,.6); }
-.v-tcg::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2; mix-blend-mode: color-dodge;
-  background: repeating-linear-gradient(115deg, #ff7ad9 0%, #7af0ff 7%, #fff59a 14%, #8affc1 21%, #ff8aa8 28%, #ff7ad9 35%); background-size: 300% 300%;
-  background-position: var(--mx) var(--my); opacity: calc(.06 + var(--hyp) * .22); transition: opacity .3s; }
-.v-tcg .frame { position: relative; height: 100%; border-radius: 10px; background: linear-gradient(180deg, var(--a2), var(--a3)); display: flex; flex-direction: column; gap: 8px; padding: 11px 12px 10px; color: #1A1410; overflow: hidden; }
-.v-tcg .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
-.v-tcg .who { min-width: 0; }
-.v-tcg .who small { display: block; font: 800 9.5px var(--font-b); letter-spacing: .12em; color: var(--b); }
-.v-tcg .who b { display: block; font: 800 21px/1.1 var(--font-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.v-tcg .hp { display: flex; align-items: center; gap: 3px; flex: none; }
-.v-tcg .hp b { font: 900 22px var(--font-d); letter-spacing: -.02em; }
-.v-tcg .hp small { font: 800 10px var(--font-b); margin-right: 4px; }
-.v-tcg .type { width: 28px; height: 28px; border-radius: 50%; background: var(--a); border: 2px solid #fff; display: grid; place-items: center; box-shadow: 0 2px 4px rgba(0,0,0,.25); }
-.v-tcg .type svg, .v-tcg .nrg svg { width: 16px; height: 16px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.v-tcg .art { position: relative; aspect-ratio: 16 / 10.4; border: 5px solid #D9DEE5; box-shadow: 0 0 0 1px #A9B0BA, inset 0 0 12px rgba(0,0,0,.25); overflow: hidden; background: linear-gradient(135deg, var(--a), var(--b)); flex: none; }
-.v-tcg .art img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-.v-tcg .ill { position: absolute; inset: 0; display: grid; place-items: center; }
-.v-tcg .ill svg { width: 62%; height: auto; }
-.v-tcg .ill circle { fill: none; stroke-width: 16; transform: rotate(-90deg); transform-origin: 100px 100px; }
-.v-tcg .ill .tr { stroke: rgba(255,255,255,.25); } .v-tcg .ill .pr { stroke: #fff; stroke-linecap: round; }
-.v-tcg .ill .ico { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.v-tcg .foil { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; filter: saturate(1.3);
-  background: repeating-linear-gradient(110deg, #ff7ad9 0%, #7af0ff 8%, #fff59a 16%, #8affc1 24%, #ff8aa8 32%, #ff7ad9 40%); background-size: 400% 400%;
-  background-position: var(--mx) var(--my); opacity: calc(.18 + var(--hyp) * .5); }
-.v-tcg .sparkle { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: calc(.25 + var(--hyp) * .7);
-  background-image: radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 1.8px), radial-gradient(circle at 70% 60%, #fff 0 1.2px, transparent 2px), radial-gradient(circle at 40% 80%, #fffbd0 0 1px, transparent 1.8px), radial-gradient(circle at 85% 20%, #fff 0 .8px, transparent 1.6px);
-  background-size: 34px 34px, 52px 52px, 44px 44px, 28px 28px; background-position: var(--mx) var(--my), calc(100% - var(--mx)) var(--my), var(--my) var(--mx), var(--mx) calc(100% - var(--my));
-  -webkit-mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0, transparent 75%); mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0, transparent 75%); animation: v-twinkle 1.8s ease-in-out infinite alternate; }
-.v-tcg .glare { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3; mix-blend-mode: overlay;
-  background: radial-gradient(farthest-corner circle at var(--mx) var(--my), rgba(255,255,255,.75) 0%, rgba(255,255,255,.15) 30%, rgba(0,0,0,.3) 95%); opacity: calc(.15 + var(--hyp) * .75); }
-.v-tcg .strip { background: var(--a4); border-radius: 99px; font: italic 700 10.5px var(--font-b); text-align: center; padding: 4px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 0 1px 0 rgba(255,255,255,.5); }
-.v-tcg .moves { display: grid; }
-.v-tcg .mv { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; padding: 5px 2px; border-bottom: 1px solid rgba(0,0,0,.08); }
-.v-tcg .mv:last-child { border-bottom: 0; }
-.v-tcg .nrg { width: 24px; height: 24px; border-radius: 50%; background: var(--a); display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
-.v-tcg .nrg svg { width: 14px; height: 14px; }
-.v-tcg .mv b { font: 800 15px var(--font-d); }
-.v-tcg .mv .val { font: 800 18px var(--font-d); }
-.v-tcg .flavor { margin: auto 0 0; font: italic 700 12.5px/1.3 var(--font-d); text-align: center; color: #2A1F18; padding: 6px 4px; border-top: 1px solid rgba(0,0,0,.1); }
-.v-tcg .brand { display: flex; align-items: center; gap: 6px; background: #E8336E; color: #fff; border-radius: 99px; padding: 3px 10px 3px 3px; }
-.v-tcg .brand .logo { width: 22px; height: 22px; border-radius: 50%; overflow: hidden; flex: none; }
-.v-tcg .brand b { font: 800 10.5px var(--font-b); white-space: nowrap; }
-.v-tcg .brand small { margin-left: auto; font: 800 9px var(--font-b); opacity: .85; white-space: nowrap; }
-.v-tcg.wobble { animation: v-wobble 3.2s ease-in-out 1s infinite; }
-@keyframes v-wobble { 0%, 60%, 100% { transform: rotateY(0) rotateX(0); } 15% { transform: rotateY(-14deg) rotateX(5deg); } 35% { transform: rotateY(12deg) rotateX(-4deg); } }
-.v-tcg.wobble .foil, .v-tcg.wobble .glare { animation: v-foil 3.2s ease-in-out 1s infinite; }
-@keyframes v-foil { 0%, 60%, 100% { background-position: 50% 50%; opacity: .2; } 15% { background-position: 10% 30%; opacity: .7; } 35% { background-position: 90% 70%; opacity: .7; } }
-.v-tcg-hint { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--ink-2); background: var(--surface); padding: 8px 14px; border-radius: 99px; box-shadow: var(--shadow); border: 0; }
-.v-tcg-hint .hand { display: inline-block; animation: v-hand 1.6s ease-in-out infinite; }
 @keyframes v-hand { 0%, 100% { transform: translateX(-4px) rotate(-10deg); } 50% { transform: translateX(6px) rotate(10deg); } }
-@media (prefers-reduced-motion: reduce) { .v-tcg, .v-tcg.wobble, .v-tcg.wobble .foil, .v-tcg.wobble .glare, .v-tcg .sparkle { animation: none; transition: none; } }
 
 /* Stats chart (dark, interactive) */
 .v-schart { --hi: color-mix(in srgb, var(--tc) 70%, #fff); border-radius: var(--r-xl); padding: 16px 14px 12px; background: #19171C; color: #F4EEE8; box-shadow: 0 18px 40px -24px rgba(0,0,0,.6); }
@@ -581,138 +525,26 @@ details.v-settings > .stack { margin-top: 16px; }
 .v-funfact p { margin: 0; font-size: 14px; line-height: 1.45; font-weight: 600; }
 .v-funfact .ft { font-size: 11.5px; font-weight: 800; color: #8A2B4A; margin-top: 4px; }
 
-/* Full-art holo card */
-.v-holo { position: relative; width: 100%; max-width: 360px; aspect-ratio: 630 / 880; border-radius: 5.4% / 3.9%; touch-action: none; user-select: none; -webkit-user-select: none;
-  transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .55s cubic-bezier(.2,.8,.2,1), box-shadow .55s; will-change: transform;
-  box-shadow: 0 30px 50px -26px rgba(40,10,40,.6), 0 0 0 1px rgba(255,255,255,.4) inset; }
-.v-holo.on { transition: transform .08s linear; box-shadow: calc(var(--ry) * -1.4px) calc(30px + var(--rx) * 1px) 60px -24px rgba(40,10,40,.65); }
-.v-holo .layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.v-holo .photo { position: absolute; left: 2.22%; top: 1.59%; width: 95.56%; height: 96.82%; border-radius: 3.9% / 2.8%; background-size: cover; background-position: center; pointer-events: none; transition: transform .08s linear; }
-.v-holo .foil, .v-holo .stars { position: absolute; left: 2.22%; top: 1.59%; width: 95.56%; height: 96.82%; border-radius: 3.9% / 2.8%; pointer-events: none; }
-.v-holo .foil { mix-blend-mode: color-dodge; filter: saturate(1.4) brightness(.9);
-  background: linear-gradient(115deg, transparent 0%, #ffb3e6 18%, #b3f0ff 30%, #fffab3 42%, #c8b3ff 54%, #b3ffd9 66%, #ffb3c8 78%, transparent 100%),
-    repeating-linear-gradient(60deg, rgba(255,255,255,.0) 0 6px, rgba(255,255,255,.12) 6px 7px);
-  background-size: 260% 260%, 100% 100%; background-position: var(--mx) var(--my), 0 0; opacity: calc(.28 + var(--hyp) * .5); }
-.v-holo .stars { mix-blend-mode: screen; opacity: calc(.45 + var(--hyp) * .55);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpath d='M15 6 Q16 14 24 15 Q16 16 15 24 Q14 16 6 15 Q14 14 15 6Z' fill='white'/%3E%3Cpath d='M45 36 Q45.6 41 50 42 Q45.6 43 45 48 Q44.4 43 40 42 Q44.4 41 45 36Z' fill='white' opacity='.8'/%3E%3Ccircle cx='44' cy='12' r='1.2' fill='white'/%3E%3Ccircle cx='12' cy='46' r='1' fill='white'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cpath d='M60 10 Q61.2 20 72 21 Q61.2 22 60 32 Q58.8 22 48 21 Q58.8 20 60 10Z' fill='%23fff6c8'/%3E%3Ccircle cx='20' cy='70' r='1.5' fill='white'/%3E%3C/svg%3E");
-  background-size: 60px 60px, 90px 90px; background-position: calc(var(--mx) * .4) calc(var(--my) * .4), calc(var(--mx) * -.6) calc(var(--my) * .6);
-  -webkit-mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0, rgba(0,0,0,.35) 45%, transparent 80%); mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0, rgba(0,0,0,.35) 45%, transparent 80%);
-  animation: v-twinkle 1.6s ease-in-out infinite alternate; }
-.v-holo .glare { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: soft-light;
-  background: radial-gradient(farthest-corner circle at var(--mx) var(--my), rgba(255,255,255,.9) 0%, rgba(255,255,255,.2) 28%, rgba(0,0,0,.35) 100%); opacity: calc(.2 + var(--hyp) * .7); }
-.v-holo::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: color-dodge; opacity: calc(.15 + var(--hyp) * .35);
-  background: linear-gradient(125deg, #ffd1f0, #c9f4ff, #fff4c2, #dccbff, #ffd1f0); background-size: 300% 300%; background-position: var(--mx) var(--my);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; padding: 2.2%; }
-.v-holo.wobble { animation: v-wobble 3.2s ease-in-out 1s infinite; }
-.v-holo.wobble .foil, .v-holo.wobble .glare { animation: v-foil 3.2s ease-in-out 1s infinite; }
-@media (prefers-reduced-motion: reduce) { .v-holo, .v-holo.wobble, .v-holo .stars, .v-holo.wobble .foil, .v-holo.wobble .glare { animation: none; transition: none; } }
 .v-share-cta.done { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 .v-share-cta.done .v-bub { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
 
-/* Holo v3: rainbow foil that sweeps as the card bends, 3D glitter (canvas), plastic sleeve gloss */
-.v-holo { --rb: hsl(2,100%,73%), hsl(53,100%,69%), hsl(93,100%,69%), hsl(176,100%,76%), hsl(228,100%,74%), hsl(283,100%,73%), hsl(2,100%,73%); }
-.v-holo .foil { mix-blend-mode: color-dodge; filter: brightness(.75) contrast(1.4) saturate(1.3);
-  background:
-    repeating-linear-gradient(82deg, var(--rb)) ,
-    repeating-linear-gradient(133deg, rgba(14,21,46,.6) 0%, hsl(180,10%,60%) 3.8%, hsl(180,29%,66%) 4.5%, hsl(180,10%,60%) 5.2%, rgba(14,21,46,.6) 10%, rgba(14,21,46,.6) 12%);
-  background-size: 400% 400%, 300% 300%; background-blend-mode: overlay;
-  background-position: calc((var(--mx) - 50%) * 2.2 + 50%) calc((var(--my) - 50%) * 2.2 + 50%), calc((var(--mx) - 50%) * -1.4 + 50%) calc((var(--my) - 50%) * -1.4 + 50%);
-  opacity: calc(.12 + var(--hyp) * .55); transition: opacity .25s; }
-.v-holo .glitter { position: absolute; left: 2.22%; top: 1.59%; width: 95.56%; height: 96.82%; border-radius: 3.9% / 2.8%; pointer-events: none; mix-blend-mode: screen; }
-.v-holo .sheen { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: color-dodge;
-  background: linear-gradient(115deg, transparent 22%, hsla(2,100%,73%,.55) 32%, hsla(53,100%,69%,.55) 39%, hsla(140,100%,70%,.5) 46%, hsla(200,100%,72%,.55) 53%, hsla(283,100%,73%,.55) 60%, transparent 70%);
-  background-size: 260% 260%; background-position: calc((var(--mx) - 50%) * 3 + 50%) calc((var(--my) - 50%) * 3 + 50%);
-  opacity: calc(var(--hyp) * .55); transition: opacity .25s; }
-.v-holo .gloss { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: screen;
-  background: linear-gradient(120deg, transparent 28%, rgba(255,255,255,.22) 42%, rgba(255,255,255,.07) 50%, transparent 60%), linear-gradient(180deg, rgba(255,255,255,.14), transparent 22%);
-  background-size: 240% 240%, 100% 100%; background-position: calc((50% - var(--mx)) * 2 + 50%) calc((50% - var(--my)) * 2 + 50%), 0 0; opacity: .55; }
-.v-holo .glare { mix-blend-mode: overlay; background: radial-gradient(farthest-corner circle at var(--mx) var(--my), rgba(255,255,255,.55) 0%, rgba(255,255,255,.12) 25%, rgba(0,0,0,.28) 100%); opacity: calc(.18 + var(--hyp) * .6); }
-.v-holo .stars { display: none; }
-
-/* Holo v3.1: big moving layers (no tile seams), softer on photos */
-.v-holo { overflow: hidden; }
-.v-holo .foil, .v-holo .sheen, .v-holo .gloss { background: none !important; overflow: hidden; }
-.v-holo .foil::before, .v-holo .sheen::before, .v-holo .gloss::before { content: ''; position: absolute; inset: -70%; will-change: transform; }
-.v-holo .foil { mix-blend-mode: color-dodge; filter: none; opacity: calc(.05 + var(--hyp) * .32); }
-.v-holo .foil::before {
-  background: repeating-linear-gradient(82deg, hsl(2,100%,73%) 0%, hsl(53,100%,69%) 4%, hsl(93,100%,69%) 8%, hsl(176,100%,76%) 12%, hsl(228,100%,74%) 16%, hsl(283,100%,73%) 20%, hsl(2,100%,73%) 24%);
-  transform: translate(calc((var(--mx) - 50%) * .55), calc((var(--my) - 50%) * .35)); }
-.v-holo .sheen { opacity: calc(var(--hyp) * .42); mix-blend-mode: color-dodge; }
-.v-holo .sheen::before {
-  background: linear-gradient(115deg, transparent 38%, hsla(2,100%,73%,.6) 43%, hsla(53,100%,69%,.6) 46%, hsla(140,100%,70%,.55) 49%, hsla(200,100%,72%,.6) 52%, hsla(283,100%,73%,.6) 55%, transparent 60%);
-  transform: translate(calc((var(--mx) - 50%) * 1.1), calc((var(--my) - 50%) * .9)); }
-.v-holo .gloss { opacity: .5; mix-blend-mode: screen; }
-.v-holo .gloss::before {
-  background: linear-gradient(120deg, transparent 40%, rgba(255,255,255,.28) 47%, rgba(255,255,255,.08) 51%, transparent 56%);
-  transform: translate(calc((50% - var(--mx)) * .9), calc((50% - var(--my)) * .7)); }
-.v-holo .gloss::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.12), transparent 20%, transparent 85%, rgba(0,0,0,.08)); }
-.v-holo .glitter { mix-blend-mode: normal; }
-
-/* Holo v4: hard clip to the rounded card (also on iPhone), dense canvas glitter over the whole card */
-.v-holo { border-radius: 19px; overflow: visible; }
-.v-holo .clip { position: absolute; inset: 0; border-radius: 19px; overflow: hidden; clip-path: inset(0 round 19px); -webkit-mask-image: -webkit-radial-gradient(white, black); isolation: isolate; transform: translateZ(0); }
-.v-holo::after { border-radius: 19px; }
-.v-holo .glitter { left: 0; top: 0; width: 100%; height: 100%; border-radius: 0; mix-blend-mode: normal; }
-.v-holo .sheen::before { transform: translate(calc((var(--mx) - 50%) * .7), calc((var(--my) - 50%) * .6)); }
-.v-holo .gloss::before { transform: translate(calc((50% - var(--mx)) * .7), calc((50% - var(--my)) * .55)); }
-.v-holo .gloss { opacity: .42; }
-.v-holo .glare { opacity: calc(.12 + var(--hyp) * .45); }
-.v-motion { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 99px; border: 0; background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-weight: 800; font-size: 13px; }
-.v-motion .knob { width: 38px; height: 22px; border-radius: 99px; background: var(--track); position: relative; transition: background .2s; }
-.v-motion .knob::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .25s var(--ease); }
-.v-motion[aria-checked="true"] .knob { background: var(--ok); }
-.v-motion[aria-checked="true"] .knob::after { transform: translateX(16px); }
-
-/* Natural rainbow shine through the middle of the card: soft even at rest, sweeps as you drag */
-.v-holo .sheen { opacity: calc(.22 + var(--hyp) * .38); mix-blend-mode: color-dodge; }
-.v-holo .sheen::before {
-  background: linear-gradient(118deg, transparent 30%, hsla(330,100%,78%,.35) 38%, hsla(40,100%,72%,.4) 43%, hsla(90,100%,72%,.38) 47%, hsla(180,100%,75%,.4) 51%, hsla(225,100%,78%,.4) 55%, hsla(280,100%,78%,.35) 60%, transparent 68%);
-  filter: blur(6px); }
-.v-holo .sheen { opacity: calc(.55 + var(--hyp) * .35); mix-blend-mode: screen; }
-.v-holo .sheen::before {
-  background: linear-gradient(118deg, transparent 32%, hsla(330,100%,80%,.32) 39%, hsla(40,100%,75%,.36) 43.5%, hsla(95,100%,75%,.34) 47.5%, hsla(180,100%,78%,.36) 51.5%, hsla(225,100%,80%,.36) 55.5%, hsla(280,100%,80%,.32) 60%, transparent 67%);
-  filter: blur(8px); }
-
 /* Group goal (Everyone tab) */
-.v-together { border-radius: var(--r-xl); padding: 18px 16px 14px; color: #fff; position: relative; overflow: hidden; display: grid; gap: 6px;
-  background: radial-gradient(circle at 85% 0, rgba(255,255,255,.22), transparent 45%), linear-gradient(160deg, var(--tc), color-mix(in srgb, var(--tc) 45%, #0b0b14)); box-shadow: 0 20px 40px -24px color-mix(in srgb, var(--tc) 80%, #000); }
-.v-together .k { font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .8; }
-.v-together h3 { margin: 0 0 4px; font: 700 21px/1.2 var(--font-d); }
-.v-together .nums { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: 4px; }
-.v-together .nums b { display: block; font: 800 30px/1 var(--font-d); letter-spacing: -.02em; }
-.v-together .nums span { font-size: 12.5px; font-weight: 700; opacity: .8; }
-.v-together .nums .pc { text-align: right; }
-.v-together .line { margin: 4px 0 0; font: 700 15px/1.35 var(--font-d); }
-.v-together .how { margin: 6px 0 0; display: flex; gap: 6px; align-items: flex-start; font-size: 11.5px; font-weight: 600; opacity: .75; line-height: 1.4; }
-.v-together .how .ic { width: 14px; height: 14px; flex: none; margin-top: 1px; }
-.v-together .jar { display: grid; place-items: center; color: #fff; }
-.v-together .jar svg { width: 62%; max-width: 230px; height: auto; overflow: visible; filter: drop-shadow(0 12px 18px rgba(0,0,0,.25)); }
-.v-together .jar .w1 { animation: v-wave 3.2s linear infinite; }
-.v-together .jar .w2 { animation: v-wave 2.2s linear infinite reverse; }
-@keyframes v-wave { to { transform: translateX(-60px); } }
-.v-together .jar .bub { animation: v-bubble 3.2s ease-in infinite; }
-@keyframes v-bubble { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: .8; } 100% { transform: translateY(-150px); opacity: 0; } }
-.v-together .road { --tc: #fff; --ti: #fff; --tb: transparent; --road: rgba(255,255,255,.22); --road-dash: rgba(255,255,255,.45); --surface: color-mix(in srgb, var(--tc) 30%, #222); }
-.v-together .road .v-journey svg circle[fill="var(--surface)"] { fill: rgba(0,0,0,.25); }
-.v-together .mosaic { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; padding: 4px 0; }
-.v-together .mosaic span { aspect-ratio: 1; border-radius: 6px; background: rgba(255,255,255,.14); display: grid; place-items: center; transition: background .4s, transform .4s cubic-bezier(.3,1.6,.5,1); }
-.v-together .mosaic span.on { background: #fff; transform: scale(1); box-shadow: 0 0 10px rgba(255,255,255,.35); }
-.v-together .mosaic span:not(.on) { transform: scale(.8); }
-.v-together .mosaic span .ic { width: 70%; height: 70%; color: var(--tc); }
-@media (prefers-reduced-motion: reduce) { .v-together .jar .w1, .v-together .jar .w2, .v-together .jar .bub { animation: none; } }
-.v-together .scene { display: grid; place-items: center; }
-.v-together .scene svg { width: 100%; max-width: 330px; height: auto; border-radius: 18px; overflow: hidden; }
-.v-together .scene.globe svg { border-radius: 0; overflow: visible; }
-.v-together .gl-spin { animation: gl-spin 14s linear infinite; }
-@keyframes gl-spin { to { transform: translate(-160px, 70px); } }
-.v-together .sc-pulse { transform-box: fill-box; transform-origin: center; animation: sc-pulse 2.4s ease-in-out infinite; }
-@keyframes sc-pulse { 50% { transform: scale(1.12); opacity: .6; } }
-.v-together .sc-tw { animation: sc-tw 2.8s ease-in-out infinite alternate; }
-@keyframes sc-tw { to { filter: brightness(.6); } }
-.v-together .sc-bird { animation: sc-bird 6s linear infinite; }
-@keyframes sc-bird { from { transform: translate(-60px, 10px); } to { transform: translate(320px, -20px); } }
-@media (prefers-reduced-motion: reduce) { .v-together .gl-spin, .v-together .sc-pulse, .v-together .sc-tw, .v-together .sc-bird { animation: none; } }
+.v-scene { display: block; width: 100%; touch-action: pan-y; }
+.v-together { border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+.v-together .bd { padding: 16px 18px 18px; display: grid; }
+.v-together h3 { margin: 0; font: 700 21px/1.2 var(--font-d); letter-spacing: -.02em; }
+.v-together .line { margin: 5px 0 0; font-size: 15px; line-height: 1.4; font-weight: 500; color: var(--ink-2); }
+.v-together .nums { display: flex; align-items: baseline; gap: 7px; margin-top: 18px; }
+.v-together .nums b { font: 700 38px/1 var(--font-d); letter-spacing: -.035em; }
+.v-together .nums span { font-size: 15px; font-weight: 600; color: var(--muted); }
+.v-together .nums b span { font: inherit; color: inherit; }
+.v-together .nums i { margin-left: auto; font: 700 17px var(--font-d); color: var(--tc); }
+.v-together .bar { height: 8px; border-radius: 4px; background: var(--track); margin-top: 10px; overflow: hidden; }
+.v-together .bar i { display: block; height: 100%; width: var(--p); border-radius: 4px; background: var(--tc); animation: v-grow 2.8s cubic-bezier(.65,0,.2,1) both; transform-origin: 0 50%; }
+@keyframes v-grow { from { transform: scaleX(0); } }
+.v-together .how { margin: 14px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.v-back .v-together .bar i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .v-together .bar i { animation: none; } }
 
 /* Admin announcements */
 .v-ann-cta { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-lg); border: 1.5px dashed color-mix(in srgb, #E8336E 45%, transparent); background: color-mix(in srgb, #E8336E 6%, var(--surface)); color: var(--ink); text-align: left; width: 100%; }
@@ -772,8 +604,6 @@ details.v-admin > .stack { padding: 0 10px 12px; }
 /* Counting numbers keep the size and weight of the text around them (e.g. "16%" is one size). */
 span.v-num { font: inherit !important; letter-spacing: inherit !important; color: inherit !important; opacity: 1 !important; margin: 0 !important; padding: 0 !important; display: inline !important; text-transform: none !important; }
 
-/* Card maker */
-.v-cm-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .v-cm-tool { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: var(--r-md); border: 0; background: var(--surface); box-shadow: var(--shadow); color: var(--ink); text-align: left; min-width: 0; }
 .v-cm-tool .v-bub { --tc: var(--sun); width: 38px; height: 38px; border-radius: 12px; background: color-mix(in srgb, var(--sun) 14%, transparent); }
 .v-cm-tool > span:last-child { min-width: 0; display: grid; }
@@ -793,7 +623,6 @@ span.v-num { font: inherit !important; letter-spacing: inherit !important; color
   --shadow: 0 0 0 1px rgba(255,255,255,.06); }
 :root[data-theme="dark"] .t-lime, :root[data-theme="dark"] .t-coral, :root[data-theme="dark"] .t-sky, :root[data-theme="dark"] .t-aqua, :root[data-theme="dark"] .t-lavender, :root[data-theme="dark"] .t-sun, :root[data-theme="dark"] .t-peach, :root[data-theme="dark"] .t-rose, :root[data-theme="dark"] .t-violet, :root[data-theme="dark"] .t-mint, :root[data-theme="dark"] .t-sand { --tb: color-mix(in srgb, var(--tc) 16%, #17171C); --ti: #F4F2EF; }
 :root[data-theme="dark"] .v-coach { background: linear-gradient(150deg, color-mix(in srgb, var(--tc) 62%, #0C0C0F), color-mix(in srgb, var(--tc) 28%, #0C0C0F)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent); }
-:root[data-theme="dark"] .v-together { background: radial-gradient(circle at 85% 0, rgba(255,255,255,.1), transparent 45%), linear-gradient(160deg, color-mix(in srgb, var(--tc) 60%, #0C0C0F), color-mix(in srgb, var(--tc) 22%, #0C0C0F)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent); }
 :root[data-theme="dark"] .v-schart { background: #141418; box-shadow: 0 0 0 1px rgba(255,255,255,.07); }
 :root[data-theme="dark"] .v-funfact, :root[data-theme="dark"] .v-soon { color: #FBE9F1; background: radial-gradient(circle at 100% 0, rgba(255,200,120,.16), transparent 55%), linear-gradient(135deg, #3A2130, #2C2140 60%, #1E2238); box-shadow: 0 0 0 1px rgba(255,140,180,.18); }
 :root[data-theme="dark"] .v-funfact .k, :root[data-theme="dark"] .v-funfact .ft, :root[data-theme="dark"] .v-soon .k, :root[data-theme="dark"] .v-soon .tips b { color: #FF9CC2; }
@@ -813,7 +642,6 @@ span.v-num { font: inherit !important; letter-spacing: inherit !important; color
   --shadow: 0 0 0 1px rgba(255,255,255,.06); }
 :root:not([data-theme="light"]) .t-lime, :root:not([data-theme="light"]) .t-coral, :root:not([data-theme="light"]) .t-sky, :root:not([data-theme="light"]) .t-aqua, :root:not([data-theme="light"]) .t-lavender, :root:not([data-theme="light"]) .t-sun, :root:not([data-theme="light"]) .t-peach, :root:not([data-theme="light"]) .t-rose, :root:not([data-theme="light"]) .t-violet, :root:not([data-theme="light"]) .t-mint, :root:not([data-theme="light"]) .t-sand { --tb: color-mix(in srgb, var(--tc) 16%, #17171C); --ti: #F4F2EF; }
 :root:not([data-theme="light"]) .v-coach { background: linear-gradient(150deg, color-mix(in srgb, var(--tc) 62%, #0C0C0F), color-mix(in srgb, var(--tc) 28%, #0C0C0F)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent); }
-:root:not([data-theme="light"]) .v-together { background: radial-gradient(circle at 85% 0, rgba(255,255,255,.1), transparent 45%), linear-gradient(160deg, color-mix(in srgb, var(--tc) 60%, #0C0C0F), color-mix(in srgb, var(--tc) 22%, #0C0C0F)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent); }
 :root:not([data-theme="light"]) .v-schart { background: #141418; box-shadow: 0 0 0 1px rgba(255,255,255,.07); }
 :root:not([data-theme="light"]) .v-funfact, :root:not([data-theme="light"]) .v-soon { color: #FBE9F1; background: radial-gradient(circle at 100% 0, rgba(255,200,120,.16), transparent 55%), linear-gradient(135deg, #3A2130, #2C2140 60%, #1E2238); box-shadow: 0 0 0 1px rgba(255,140,180,.18); }
 :root:not([data-theme="light"]) .v-funfact .k, :root:not([data-theme="light"]) .v-funfact .ft, :root:not([data-theme="light"]) .v-soon .k, :root:not([data-theme="light"]) .v-soon .tips b { color: #FF9CC2; }
@@ -828,27 +656,6 @@ span.v-num { font: inherit !important; letter-spacing: inherit !important; color
 :root:not([data-theme="light"]) .v-cheer[aria-pressed="true"] { background: color-mix(in srgb, var(--sun) 22%, var(--surface)); }
 :root:not([data-theme="light"]) .v-cal-edit { background: var(--surface-2); }
 }
-
-/* With a photo: no shine or sparkle while the card is still; it appears as you tilt it */
-.v-holo.has-photo .foil { opacity: calc(var(--hyp) * .12); }
-.v-holo.has-photo .sheen { opacity: calc(var(--hyp) * .28); }
-.v-holo.has-photo .glare { opacity: calc(var(--hyp) * .25); }
-.v-holo.has-photo .gloss { opacity: calc(var(--hyp) * .22); }
-.v-holo.has-photo::after { opacity: calc(var(--hyp) * .18); }
-.v-holo.has-photo.wobble .foil, .v-holo.has-photo.wobble .glare { animation: none; }
-
-/* Photo crop */
-.v-crop { position: relative; width: 100%; max-width: 330px; margin: 0 auto; border-radius: 20px; overflow: hidden; background: #111; touch-action: none; cursor: grab; user-select: none; box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--sun); }
-.v-crop img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; }
-.v-crop .ov { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .94; }
-.v-crop .ov ~ .grid { display: none; }
-.v-crop .bg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(22px) saturate(1.2) brightness(.85); transform: none !important; }
-.v-crop .grid { position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, transparent calc(33.33% - .5px), rgba(255,255,255,.35) 33.33%, transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.35) 66.66%, transparent calc(66.66% + .5px)),
-    linear-gradient(0deg, transparent calc(33.33% - .5px), rgba(255,255,255,.35) 33.33%, transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.35) 66.66%, transparent calc(66.66% + .5px)); }
-.v-zoom { display: flex; align-items: center; gap: 12px; color: var(--muted); }
-.v-zoom input { flex: 1; accent-color: var(--sun); }
-.v-zoom .ic { width: 18px; height: 18px; }
 
 /* Pull to refresh: the app's three rings */
 .ptr-ind { width: 46px; height: 46px; margin-left: -23px; }
@@ -866,81 +673,63 @@ span.v-num { font: inherit !important; letter-spacing: inherit !important; color
 .ptr-done .ptr-rings { opacity: .25; }
 .ptr-done .ptr-icon { position: relative; z-index: 1; }
 
-/* Card layouts: arrows on both sides, a quick flick on the card, and dots with the layout's name */
-.v-lay { position: relative; padding: 0 30px; }
-.v-lay-card { width: 100%; }
-.v-lay-card.from-r { animation: v-lay-r .32s cubic-bezier(.2,.8,.2,1); }
-.v-lay-card.from-l { animation: v-lay-l .32s cubic-bezier(.2,.8,.2,1); }
-@keyframes v-lay-r { from { opacity: 0; transform: translateX(28px) scale(.97); } }
-@keyframes v-lay-l { from { opacity: 0; transform: translateX(-28px) scale(.97); } }
-html.v-back .v-lay-card { animation: none; }
-.v-lay-btn { position: absolute; top: 50%; translate: 0 -50%; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; z-index: 3;
-  background: var(--surface); color: var(--ink); border: 0; box-shadow: 0 6px 18px -6px rgba(0,0,0,.35), 0 0 0 1px rgba(127,127,127,.18); cursor: pointer; }
-.v-lay-btn svg { width: 20px; height: 20px; }
-.v-lay-btn:active { scale: .92; }
-.v-lay-btn.prev { left: 0; }
-.v-lay-btn.next { right: 0; }
-.v-lay-dots { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: -4px; }
-.v-lay-dots button { width: 8px; height: 8px; border-radius: 99px; border: 0; padding: 0; background: rgba(127,127,127,.35); cursor: pointer; transition: width .25s, background .25s; }
-.v-lay-dots button[aria-selected="true"] { width: 22px; background: #E8336E; }
-.v-lay-dots span { font-size: 13px; font-weight: 800; color: var(--ink-2); margin-left: 6px; min-width: 76px; }
-@media (prefers-reduced-motion: reduce) { .v-lay-card.from-r, .v-lay-card.from-l { animation: none; } }
-
-/* Smooth tilting: keep the card's layers on their own GPU layers so they don't repaint (and flicker) on each move */
-.v-holo .layer { transform: translateZ(0); backface-visibility: hidden; }
-.v-holo .photo { will-change: transform; backface-visibility: hidden; }
-
-/* Still card (Feed): a premium print. No shine or glitter, a soft satin light, a calm shadow; scrolls like any picture. */
-.v-holo .foil, .v-holo .sheen, .v-holo .glare, .v-holo .glitter, .v-holo::after { transition: opacity .45s ease; }
-.v-holo .glitter { animation: v-fadein .45s ease both; }
 @keyframes v-fadein { from { opacity: 0; } }
-.v-holo .satin { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .45s ease;
-  background: linear-gradient(158deg, rgba(255,255,255,.2) 0%, rgba(255,255,255,.04) 30%, transparent 55%, rgba(0,0,0,.12) 100%); }
-.v-holo.flat { touch-action: auto; box-shadow: 0 18px 34px -22px rgba(30,15,10,.5), 0 2px 6px -2px rgba(30,15,10,.2); }
-.v-holo.flat .foil, .v-holo.flat .sheen, .v-holo.flat .glare, .v-holo.flat .glitter, .v-holo.flat::after { opacity: 0 !important; }
-.v-holo.flat .satin { opacity: 1; }
-.v-holo.scrolly { touch-action: pan-y; }
 
-/* Feed card: lifts out of the page in 3D when "View card" is tapped, and settles back when you scroll on */
-.v-fcard { position: relative; perspective: 1100px; }
-.v-fcard .v-tcg-wrap { transition: transform .6s cubic-bezier(.2,.8,.2,1); transform-origin: 50% 65%; }
-.v-fcard.up .v-tcg-wrap { transform: translateY(-6px) scale(1.035); }
-.v-fcard .v-holo { transition: transform .6s cubic-bezier(.2,.8,.2,1), box-shadow .6s cubic-bezier(.2,.8,.2,1); }
-.v-fcard.up .v-holo { box-shadow: 0 48px 60px -30px rgba(20,8,20,.62), 0 20px 26px -20px rgba(20,8,20,.4); }
-.v-fcard::after { content: ''; position: absolute; left: 14%; right: 14%; bottom: -4px; height: 26px; border-radius: 50%; pointer-events: none; z-index: -1;
-  background: radial-gradient(closest-side, rgba(0,0,0,.32), transparent); opacity: 0; transform: scale(.8); transition: opacity .6s, transform .6s cubic-bezier(.2,.8,.2,1); }
-.v-fcard.up::after { opacity: 1; transform: scale(1.06) translateY(12px); }
 .v-view { display: inline-flex; align-items: center; gap: 6px; }
 .v-view[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
-@media (prefers-reduced-motion: reduce) { .v-fcard .v-holo, .v-fcard::after { transition: none; } }
 
 /* Card maker: colour swatches and background designs */
 .v-cm-row { display: grid; gap: 8px; }
 .v-cm-row > b { font-size: 13px; font-weight: 800; color: var(--ink-2); letter-spacing: .02em; }
 .v-swatches { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: none; }
 .v-swatches::-webkit-scrollbar { display: none; }
-.v-swatch { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; position: relative;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), 0 2px 6px -2px rgba(0,0,0,.35); transition: transform .2s; }
-.v-swatch[aria-pressed="true"] { transform: scale(1.08); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
-.v-swatch::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; }
-.v-swatch[data-metal="gold"]::after { border-color: rgba(216,180,106,.85); }
-.v-swatch[data-metal="silver"]::after { border-color: rgba(200,206,214,.9); }
-.v-swatch .auto { position: absolute; inset: 0; display: grid; place-items: center; font: 800 10px var(--font-b); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
 
-/* Card v4 — no flicker: every layer is its own picture that the phone slides (nothing is redrawn while the card
-   moves), the shadow stays put, and the gentle sway drives the angle directly (no transition fighting it). */
-.v-holo .win { position: absolute; left: 2.2222%; top: 1.5909%; width: 95.5556%; height: 96.8182%; border-radius: 3.99% / 2.82%; overflow: hidden; transform: translateZ(0); }
-.v-holo .win .layer { left: -2.3256%; top: -1.6432%; right: auto; bottom: auto; width: 104.6512%; height: 103.2864%; max-width: none; overflow: visible; }
-.v-holo .d-sky, .v-holo .d-pat, .v-holo .d-hero, .v-holo .d-front { will-change: transform; backface-visibility: hidden; }
-.v-holo .d-sky { transform: translate3d(calc(var(--ox, 0) * -.0794%), calc(var(--oy, 0) * -.0568%), 0); }
-.v-holo .d-pat { transform: translate3d(calc(var(--ox, 0) * -.0317%), calc(var(--oy, 0) * -.0227%), 0); }
-.v-holo .d-hero { transform: translate3d(calc(var(--ox, 0) * .0952%), calc(var(--oy, 0) * .0682%), 0); }
-.v-holo .d-front { transform: translate3d(calc(var(--ox, 0) * .0444%), calc(var(--oy, 0) * .0318%), 0); }
-.v-holo.flat .d-sky, .v-holo.flat .d-pat, .v-holo.flat .d-hero, .v-holo.flat .d-front { will-change: auto; transform: none; }
-.v-holo.on { box-shadow: 0 34px 60px -28px rgba(40,10,40,.6), 0 0 0 1px rgba(255,255,255,.4) inset; }
-.v-holo.sway, .v-fcard .v-holo.sway { transition: box-shadow .6s cubic-bezier(.2,.8,.2,1); }
-.v-holo .glare { background: none !important; overflow: hidden; }
-.v-holo .glare::before { content: ''; position: absolute; inset: -60%; will-change: transform;
-  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.5) 0%, rgba(255,255,255,.12) 14%, rgba(0,0,0,.22) 40%, rgba(0,0,0,.3) 60%);
-  transform: translate(calc((var(--mx) - 50%) * .45), calc((var(--my) - 50%) * .45)); }
-.v-holo::after { background-position: 50% 50% !important; }
+
+/* Cards. Movement is written by Card3D itself; there are no transitions, blend modes or filters here, on purpose. */
+.v-card-wrap { width: 100%; display: grid; justify-items: center; gap: 14px; }
+.v-card { position: relative; width: 100%; max-width: 360px; aspect-ratio: 630 / 880; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; container-type: inline-size; }
+.v-card.flat { touch-action: auto; cursor: auto; }
+.v-card.scrolly { touch-action: pan-y; }
+.v-card .bd { position: absolute; inset: 0; border-radius: 5.4cqw; overflow: hidden; isolation: isolate; backface-visibility: hidden; }
+.v-card:not(.flat) .bd { will-change: transform; }
+.v-card .ly, .v-card .gl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.v-card .pic { position: absolute; left: -2.54%; top: -1.82%; width: 105.08%; height: 103.64%; pointer-events: none; }
+.v-card:not(.flat) .ly, .v-card:not(.flat) .pic { will-change: transform; }
+.v-card .edge { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1.5px 0 rgba(255,255,255,.35), inset 0 -1.5px 0 rgba(0,0,0,.16); }
+.v-card .sh { position: absolute; inset: 45% 8% 2%; border-radius: 6cqw; opacity: .55; box-shadow: 0 16px 34px 6px rgba(38,14,8,.42); }
+.add-row > :only-child { grid-column: 1 / -1; }
+.v-card-hint { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+
+/* A Feed card lifts when "View card" is tapped, and settles back when you scroll on. */
+.v-fcard { position: relative; padding: 4px 0 12px; transition: transform .7s cubic-bezier(.3,1.25,.4,1); }
+.v-fcard.up { transform: translateY(-5px) scale(1.03); }
+@media (prefers-reduced-motion: reduce) { .v-fcard { transition: none; } }
+
+/* Card maker: arrows, a flick on the card, and small real previews of every design */
+.v-lay { position: relative; padding: 4px 30px 14px; }
+.v-lay-card.from-r { animation: v-lay-r .5s cubic-bezier(.2,1.1,.3,1); }
+.v-lay-card.from-l { animation: v-lay-l .5s cubic-bezier(.2,1.1,.3,1); }
+@keyframes v-lay-r { from { transform: perspective(1100px) translateX(46%) rotateY(-38deg) scale(.88); opacity: 0; } 40% { opacity: 1; } }
+@keyframes v-lay-l { from { transform: perspective(1100px) translateX(-46%) rotateY(38deg) scale(.88); opacity: 0; } 40% { opacity: 1; } }
+html.v-back .v-lay-card { animation: none; }
+.v-lay-btn { position: absolute; top: 50%; translate: 0 -50%; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; z-index: 3; background: var(--surface); color: var(--ink); border: 0; box-shadow: 0 6px 18px -6px rgba(0,0,0,.35), 0 0 0 1px rgba(127,127,127,.18); cursor: pointer; }
+.v-lay-btn svg { width: 20px; height: 20px; }
+.v-lay-btn:active { scale: .92; }
+.v-lay-btn.prev { left: 0; }
+.v-lay-btn.next { right: 0; }
+.v-minis { display: flex; gap: 10px; overflow-x: auto; margin: 0 calc(var(--pad, 16px) * -1); padding: 4px var(--pad, 16px) 8px; scrollbar-width: none; scroll-behavior: smooth; }
+.v-minis::-webkit-scrollbar { display: none; }
+.v-mini { flex: none; width: 74px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; gap: 7px; color: var(--muted); font: 600 12px var(--font-b); text-align: center; }
+.v-mini .fr { display: block; border-radius: 9px; padding: 3px; box-shadow: inset 0 0 0 2px transparent; transition: box-shadow .2s, transform .3s cubic-bezier(.3,1.4,.4,1); }
+.v-mini .sh { display: none; }
+.v-mini[aria-pressed="true"] { color: var(--ink); }
+.v-mini[aria-pressed="true"] .fr { box-shadow: inset 0 0 0 2px var(--ink); transform: translateY(-2px); }
+.v-swatches { display: flex; gap: 10px; overflow-x: auto; margin: 0 calc(var(--pad, 16px) * -1); padding: 4px var(--pad, 16px) 6px; scrollbar-width: none; }
+.v-swatches::-webkit-scrollbar { display: none; }
+.v-swatch { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--bg); padding: 0; cursor: pointer; overflow: hidden; display: grid; grid-template: 1fr 1fr / 1fr 1fr; box-shadow: 0 0 0 1px rgba(127,127,127,.3); transition: transform .3s cubic-bezier(.3,1.4,.4,1), box-shadow .2s; }
+.v-swatch i { display: block; }
+.v-swatch[aria-pressed="true"] { transform: scale(1.06); box-shadow: 0 0 0 2px var(--ink); }
+.v-line { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: var(--r-md); border: 0; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); text-align: left; cursor: pointer; }
+.v-line b { font-size: 16px; font-weight: 600; flex: 1; min-width: 0; }
+.v-line span { font-size: 14px; font-weight: 700; color: var(--muted); flex: none; }
+.v-post-h .avatar { color: #fff; }

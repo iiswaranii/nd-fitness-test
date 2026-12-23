@@ -13,7 +13,8 @@ import { friendlyError } from '../lib/errors';
 import { ago, today } from '../lib/dates';
 import { canJoin, status } from '../lib/progress';
 import { feedApi, type CardData, type Post, type Priority } from './feedData';
-import { Card3D, shareCardImage } from './ShareCard';
+import { Card3D } from './cards/Card3D';
+import { shareCardImage } from './cards/image';
 import { CardMaker, cardable } from './CardMaker';
 
 /** The feed: members' progress cards. The only thing anyone can post is their own card, once a day. */

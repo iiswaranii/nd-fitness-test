@@ -13,14 +13,30 @@ import type { Activity, Challenge, HabitLog } from '../lib/types';
 import { toneOf } from './palette';
 import { todayPct } from './Rings';
 import { feedApi, QUOTES, type CardData, type CardLayout } from './feedData';
-import { Card3D, canShareFiles, cardColors, downloadCardImage, LAYOUTS, PATTERNS, shareCardImage, THEMES } from './ShareCard';
+import { Card3D } from './cards/Card3D';
+import { designOf, DESIGNS } from './cards/designs';
+import { canShareFiles, downloadCardImage, shareCardImage } from './cards/image';
+import { PALETTES, paletteOf } from './cards/kit';
+import { sceneOf } from './Together';
 
 const LAY_KEY = 'ndf-card-layout';
-const savedLayout = (): number => { try { const i = LAYOUTS.findIndex((l) => l.id === localStorage.getItem(LAY_KEY)); return i < 0 ? 0 : i; } catch { return 0; } };
-
 // The member's last colour and background, remembered for next time.
 const pref = (k: string, ok: (v: string) => boolean) => { try { const v = localStorage.getItem(k); return v && ok(v) ? v : 'auto'; } catch { return 'auto'; } };
 const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
+
+/** One character per day of the challenge: 0–9 for how full the day was, '-' for days still to come. */
+function dayLog(c: Challenge, acts: Activity[], logs: HabitLog[], upto: string) {
+  const n = totalDays(c), vals: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const d = addDays(c.start_date, i); if (d > upto) { vals.push(-1); continue; }
+    vals.push(c.category === 'habit' ? Math.min(100, todayPct(c, logs, acts, d)) / 100
+      : acts.filter((a) => a.date === d && (!c.sport || a.sport === c.sport) && !a.removed_at).reduce((s, a) => s + (c.metric === 'distance' ? a.km : a.moving_s / 60), 0));
+  }
+  // Very long challenges: one mark for several days, so it still fits a card.
+  const g = Math.ceil(n / 98), out: number[] = []; for (let i = 0; i < n; i += g) { const q = vals.slice(i, i + g).filter((v) => v >= 0); out.push(q.length ? q.reduce((s, v) => s + v, 0) / q.length : -1); }
+  const top = c.category === 'habit' ? 1 : Math.max(...out, .001);
+  return out.map((v) => (v < 0 ? '-' : v === 0 ? '0' : String(Math.max(1, Math.min(9, Math.round((v / top) * 9)))))).join('');
+}
 
 /** The card for one challenge as it stood at the end of `on` (default today). */
 export function cardFor(c: Challenge, acts: Activity[], logs: HabitLog[], on = today()): CardData {
@@ -33,7 +49,7 @@ export function cardFor(c: Challenge, acts: Activity[], logs: HabitLog[], on = t
   return {
     title: c.title, tone: toneOf(c), icon: lookOf(c).icon, day, days: totalDays(c),
     value: +p.value.toFixed(1), target: c.target, unit: unitOf(c), pct: p.pct,
-    today: Math.round(todayPct(c, logs, acts, upto)), streak: streak >= 2 ? streak : undefined, done: p.done,
+    today: Math.round(todayPct(c, logs, acts, upto)), streak: streak >= 2 ? streak : undefined, done: p.done, scene: c.category === 'habit' ? sceneOf(c) : undefined, log: dayLog(c, a, l, upto),
   };
 }
 
@@ -66,18 +82,13 @@ function CardMakerPage({ onClose, items, start, on = today(), onPosted }: {
   const city = profile?.city ?? null;
   const [cid, setCid] = useState<string | undefined>(start);
   const [quote, setQuote] = useState(0);
-  const [theme, setTheme] = useState(() => pref('ndf-card-theme', (v) => THEMES.some((t) => t.id === v)));
-  const [pattern, setPattern] = useState(() => pref('ndf-card-pattern', (v) => PATTERNS.some((t) => t.id === v)));
+  const [theme, setTheme] = useState(() => pref('ndf-card-theme', (v) => PALETTES.some((t) => t.id === v)));
   const [busy, setBusy] = useState(false);
   const [posted, setPosted] = useState(false);
-  const [li, setLi] = useState(savedLayout);           // which layout
+  const [layout, setLayout] = useState<CardLayout>(() => pref(LAY_KEY, (v) => DESIGNS.some((d) => d.id === v)) as CardLayout);
   const [dir, setDir] = useState<1 | -1>(1);            // which way the last change went (for the slide)
   const flick = useRef<{ x: number; y: number; t: number } | null>(null);
-  const layout: CardLayout = LAYOUTS[li].id;
-  const go = (d: 1 | -1) => {
-    setDir(d);
-    setLi((i) => { const n = (i + d + LAYOUTS.length) % LAYOUTS.length; try { localStorage.setItem(LAY_KEY, LAYOUTS[n].id); } catch { /* ignore */ } return n; });
-  };
+  const minis = useRef<HTMLDivElement>(null);
 
   const all = cid === 'all' && items.length > 1 && on === today();
   const c = items.find((x) => x.id === cid) ?? items[0];
@@ -86,7 +97,7 @@ function CardMakerPage({ onClose, items, start, on = today(), onPosted }: {
 
   const card = useMemo<CardData | null>(() => {
     if (!c) return null;
-    const extra = { layout, theme, pattern };
+    const extra = { layout: (layout as string) === 'auto' ? 'scene' as const : layout, theme };
     if (all) {
       const parts = items.map((x) => cardFor(x, allActivities, logs, on));
       return {
@@ -96,9 +107,14 @@ function CardMakerPage({ onClose, items, start, on = today(), onPosted }: {
       };
     }
     return { ...cardFor(c, allActivities, logs, on), ...extra };
-  }, [c, all, items, allActivities, logs, on, layout, theme, pattern]);
+  }, [c, all, items, allActivities, logs, on, layout, theme]);
   if (!c || !card) return null;
-
+  const choices = DESIGNS.filter((d) => !card.multi || d.multi), now = Math.max(0, choices.findIndex((d) => d.id === designOf(card)));
+  const pick = (n: number, d: 1 | -1) => {
+    const i = (n + choices.length) % choices.length; setDir(d); setLayout(choices[i].id); keep(LAY_KEY, choices[i].id);
+    const row = minis.current, el = row?.children[i] as HTMLElement | undefined; if (row && el) row.scrollTo({ left: el.offsetLeft - row.clientWidth / 2 + el.clientWidth / 2, behavior: 'smooth' });
+  };
+  const go = (d: 1 | -1) => pick(now + d, d);
 
   return (
     <FullPage title="Your card" eyebrow={on === today() ? 'Today' : parse(on).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })} onClose={onClose}>
@@ -106,12 +122,12 @@ function CardMakerPage({ onClose, items, start, on = today(), onPosted }: {
 
         {items.length > 1 ? (
           <div className="v-opts">
-            {on === today() ? <button className="v-opt" aria-pressed={all} onClick={() => setCid('all')}>✨ All</button> : null}
+            {on === today() ? <button className="v-opt" aria-pressed={all} onClick={() => setCid('all')}>All together</button> : null}
             {items.map((x) => <button key={x.id} className="v-opt" aria-pressed={!all && x.id === c.id} onClick={() => setCid(x.id)}>{x.title}</button>)}
           </div>
         ) : null}
 
-        {/* Layouts: the arrows on either side, or a quick sideways flick on the card. (A slow drag still tilts it.) */}
+        {/* Designs: the arrows on either side, or a quick sideways flick on the card. (A slow drag still tilts it.) */}
         <div className="v-lay"
           onPointerDown={(e) => { flick.current = { x: e.clientX, y: e.clientY, t: performance.now() }; }}
           onPointerUp={(e) => {
@@ -119,52 +135,36 @@ function CardMakerPage({ onClose, items, start, on = today(), onPosted }: {
             const dx = e.clientX - f.x, dy = e.clientY - f.y;
             if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && performance.now() - f.t < 350) go(dx < 0 ? 1 : -1);
           }}>
-          <div key={layout} className={`v-lay-card ${dir > 0 ? 'from-r' : 'from-l'}`}><Card3D c={card} name={name} city={city} quote={quote} hint /></div>
-          <button className="v-lay-btn prev" aria-label="Previous layout" onPointerDown={(e) => e.stopPropagation()} onClick={() => go(-1)}><Icon name="back" /></button>
-          <button className="v-lay-btn next" aria-label="Next layout" onPointerDown={(e) => e.stopPropagation()} onClick={() => go(1)}><Icon name="chev" /></button>
+          <div key={designOf(card)} className={`v-lay-card ${dir > 0 ? 'from-r' : 'from-l'}`}><Card3D c={card} name={name} city={city} quote={quote} hint /></div>
+          <button className="v-lay-btn prev" aria-label="Previous design" onPointerDown={(e) => e.stopPropagation()} onClick={() => go(-1)}><Icon name="back" /></button>
+          <button className="v-lay-btn next" aria-label="Next design" onPointerDown={(e) => e.stopPropagation()} onClick={() => go(1)}><Icon name="chev" /></button>
         </div>
-        <div className="v-lay-dots" role="tablist" aria-label="Card layout">
-          {LAYOUTS.map((l, i) => <button key={l.id} role="tab" aria-selected={i === li} aria-label={l.name} onClick={() => { setDir(i > li ? 1 : -1); setLi(i); try { localStorage.setItem(LAY_KEY, l.id); } catch { /* ignore */ } }} />)}
-          <span>{LAYOUTS[li].name}</span>
+        <div className="v-minis" ref={minis} role="group" aria-label="Card design">
+          {choices.map((d, i) => (
+            <button key={d.id} className="v-mini" aria-pressed={i === now} onClick={() => pick(i, i > now ? 1 : -1)}>
+              <span className="fr" aria-hidden="true"><Card3D c={{ ...card, layout: d.id }} name={name} city={city} quote={quote} live={false} /></span>{d.name}
+            </button>
+          ))}
         </div>
 
-        <div className="v-cm-row">
-          <b>Colour</b>
-          <div className="v-swatches" role="group" aria-label="Card colour">
-            {THEMES.map((t) => {
-              const [l, m, d] = cardColors({ ...card, theme: t.id });
-              return (
-                <button key={t.id} className="v-swatch" aria-pressed={theme === t.id} aria-label={t.name} title={t.name} data-metal={t.metal}
-                  style={{ background: `linear-gradient(145deg, ${l}, ${m} 55%, ${d})` }} onClick={() => { setTheme(t.id); keep('ndf-card-theme', t.id); }}>
-                  {t.id === 'auto' ? <span className="auto">Auto</span> : null}
-                </button>
-              );
-            })}
-          </div>
+        <div className="v-swatches" role="group" aria-label="Card colours">
+          {[{ id: 'auto', name: 'This challenge’s colours' }, ...PALETTES].map((t) => {
+            const P = paletteOf({ tone: card.tone, theme: t.id });
+            return <button key={t.id} className="v-swatch" aria-pressed={theme === t.id} aria-label={t.name} title={t.name} onClick={() => { setTheme(t.id); keep('ndf-card-theme', t.id); }}>{[P.bg, P.hot, P.cool, P.bg2].map((x, i) => <i key={i} style={{ background: x }} />)}</button>;
+          }).filter((_, i) => i === 0 || PALETTES[i - 1].id !== paletteOf({ tone: card.tone }).id)}
         </div>
-        <div className="v-cm-row">
-          <b>Background</b>
-          <div className="v-opts" role="group" aria-label="Card background">
-            {PATTERNS.map((p) => <button key={p.id} className="v-opt" aria-pressed={pattern === p.id} onClick={() => { setPattern(p.id); keep('ndf-card-pattern', p.id); }}>{p.name}</button>)}
-          </div>
-        </div>
-        <div className="v-cm-tools" style={{ gridTemplateColumns: '1fr' }}>
-          <button className="v-cm-tool" onClick={() => setQuote((q) => (q + 1) % QUOTES.length)}>
-            <span className="v-bub"><Icon name="sync" /></span>
-            <span><b>New line</b><small>“{QUOTES[quote]}”</small></span>
-          </button>
-        </div>
+        <button className="v-line" onClick={() => setQuote((q) => (q + 1) % QUOTES.length)}><b>{QUOTES[quote]}</b><span>Change line</span></button>
 
         <Button loading={busy} disabled={posted} onClick={async () => {
           setBusy(true);
           try { await feedApi.post({ challenge_id: all ? null : c.id, kind: card.done ? 'finished' : 'progress', quote, card }); setPosted(true); toast('Posted! Your card is in the Feed.'); onPosted?.(); onClose(); }
           catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
-        }}><Icon name={posted ? 'check' : 'sparkle'} />{posted ? 'Posted today · next post tomorrow' : 'Post to Feed'}</Button>
+        }}><Icon name={posted ? 'check' : 'share'} />{posted ? 'Posted today. You can post again tomorrow' : 'Post to Feed'}</Button>
         <div className="add-row">
           <Button variant="secondary" onClick={() => downloadCardImage(card, name, city, quote).catch(() => toast('Couldn’t make the image. Please try again.'))}><Icon name="download" />Download</Button>
           {canShareFiles() ? <Button variant="secondary" onClick={() => shareCardImage(card, name, city, quote).catch(() => toast('Couldn’t share the image. Please try again.'))}><Icon name="share" />Share</Button> : null}
         </div>
-        <p className="small muted" style={{ margin: 0, textAlign: 'center' }}>One post a day · download or share as many as you like</p>
+        <p className="small muted" style={{ margin: 0, textAlign: 'center' }}>One post a day. Download or share as many as you like.</p>
       </div>
     </FullPage>
   );
